@@ -64,12 +64,27 @@ final class ListeningCharactersUITests: ZiliUITestCase {
   /// once per choice, since practice rules each wrong pick out.
   private func pickUntilFound() {
     let next = el(AccessibilityID.quizNextButton)
+    let slotWidth = settledWidth(of: firstOpenChoice())
     for _ in 0..<4 where !next.exists {
       let openBefore = openChoices().count
-      firstOpenChoice().forceTap()
+      pick(firstOpenChoice(), slotWidth: slotWidth)
       if !next.exists, !ruledOutOne(of: openBefore) { _ = next.wait(timeout: 2) }
     }
     expect(AccessibilityID.quizNextButton, "Ruling out wrong picks leaves the word to find.")
+  }
+
+  /// The width of `choice` once the card has come to rest, which every choice's slot shares.
+  private func settledWidth(of choice: XCUIElement) -> CGFloat {
+    choice.waitUntilFrameStable()
+    return choice.frame.width
+  }
+
+  /// Taps `choice` once it is a single slot wide. For a while after the choice beside it is ruled
+  /// out, a choice reports a frame spanning both slots, and a tap at the middle of that lands in the
+  /// gap between them.
+  private func pick(_ choice: XCUIElement, slotWidth: CGFloat) {
+    _ = choice.wait(for: \.frame.width, toEqual: slotWidth, timeout: ScaledTimeouts.short)
+    choice.forceTap()
   }
 
   /// Whether the last pick was ruled out: one of the `openBefore` choices has gone, and the rest
