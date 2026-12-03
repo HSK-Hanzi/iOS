@@ -7,11 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		5A13B07D40C42FB031FE593B /* CloudKitSchemaTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 5C053E415D021D0C5B753A64 /* CloudKitSchemaTesting */; };
 		014E4F7A30679ACE0069C2EE /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 014E4F7930679ACE0069C2EE /* WidgetKit.framework */; };
 		014E4F7C30679ACE0069C2EE /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 014E4F7B30679ACE0069C2EE /* SwiftUI.framework */; };
 		014E4F8730679ACF0069C2EE /* ZiliWidgetsExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 014E4F7730679ACE0069C2EE /* ZiliWidgetsExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		01DD76E62FFCB321000CA793 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 01DD76E52FFCB321000CA793 /* GRDB */; };
+		5A13B07D40C42FB031FE593B /* CloudKitSchemaTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 5C053E415D021D0C5B753A64 /* CloudKitSchemaTesting */; };
 		5E17A9000000000000000003 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = 5E17A9000000000000000002 /* Sentry */; };
 		A11CE5701000000000000003 /* XCUITestKit in Frameworks */ = {isa = PBXBuildFile; productRef = A11CE5701000000000000002 /* XCUITestKit */; };
 		A11CE5702000000000000003 /* XCUIPromoKit in Frameworks */ = {isa = PBXBuildFile; productRef = A11CE5702000000000000002 /* XCUIPromoKit */; };
@@ -286,7 +286,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2700;
-				LastUpgradeCheck = 2700;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					014E4F7630679ACE0069C2EE = {
 						CreatedOnToolsVersion = 27.0;
@@ -1058,7 +1058,7 @@
 			repositoryURL = "https://github.com/groue/GRDB.swift";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 7.11.1;
+				minimumVersion = 7.12.1;
 			};
 		};
 		5E17A9000000000000000001 /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
@@ -1066,7 +1066,7 @@
 			repositoryURL = "https://github.com/getsentry/sentry-cocoa/";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 9.32.0;
+				minimumVersion = 9.36.0;
 			};
 			traits = (
 			);
@@ -1090,15 +1090,15 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		5C053E415D021D0C5B753A64 /* CloudKitSchemaTesting */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A11CE5701000000000000001 /* XCRemoteSwiftPackageReference "XCUITestKit" */;
-			productName = CloudKitSchemaTesting;
-		};
 		01DD76E52FFCB321000CA793 /* GRDB */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 01DD76E42FFCB321000CA793 /* XCRemoteSwiftPackageReference "GRDB" */;
 			productName = GRDB;
+		};
+		5C053E415D021D0C5B753A64 /* CloudKitSchemaTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A11CE5701000000000000001 /* XCRemoteSwiftPackageReference "XCUITestKit" */;
+			productName = CloudKitSchemaTesting;
 		};
 		5E17A9000000000000000002 /* Sentry */ = {
 			isa = XCSwiftPackageProductDependency;
