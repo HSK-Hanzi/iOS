@@ -16,6 +16,13 @@ struct PracticeSentencesPage: Page {
     private static let peekDelay: TimeInterval = 1
   #endif
 
+  /// How long a tapped peek's popover takes to finish growing out of its word. Its elements exist
+  /// from the start of that, so finding them doesn't mean the popover is drawn whole.
+  private static let peekPresentation: TimeInterval = 0.6
+
+  /// The identifier UIKit gives a navigation bar's back button.
+  private static let backButton = "BackButton"
+
   let test: ZiliUITestCase
 
   /// Reaches the Favorites and Missed sets (its Practice card on iOS, its window on macOS).
@@ -30,10 +37,12 @@ struct PracticeSentencesPage: Page {
     await test.tap(AccessibilityID.sentenceSetMissed, "The Missed set.")
   }
 
-  /// Taps `word` in the open sentence and waits for its peek, with its reading and meaning.
+  /// Taps `word` in the open sentence and waits for its peek, with its reading and meaning, to be
+  /// drawn in full.
   func lookUp(_ word: String) async {
     await test.tapWhenSettled(wordInSentence(word))
     test.expect(AccessibilityID.wordPeekOpenEntry, "The peek of \(word).")
+    Thread.sleep(forTimeInterval: Self.peekPresentation)
   }
 
   #if os(macOS)
@@ -48,9 +57,12 @@ struct PracticeSentencesPage: Page {
 
   /// `word` in the open sentence, matched by its exact label app-wide rather than under the detail
   /// view: on macOS a peek rebuilds that subtree as the pointer moves in, and a sentence row
-  /// elsewhere is labeled with the whole sentence, never with one word of it.
+  /// elsewhere is labeled with the whole sentence, never with one word of it. The back button is
+  /// left out, as it is labeled with the screen it returns to, which for a sentence opened from a
+  /// word's entry is that word.
   private func wordInSentence(_ word: String) -> XCUIElement {
-    let element = test.app.descendants(matching: .any)[word].firstMatch
+    let element = test.app.descendants(matching: .any)
+      .matching(NSPredicate(format: "identifier != %@", Self.backButton))[word].firstMatch
     XCTAssertTrue(element.wait(), "\(word) in the sentence.")
     return element
   }

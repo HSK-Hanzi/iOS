@@ -115,7 +115,10 @@
     private func captureSpeaking() async throws {
       let quiz = await QuizPage.openSpeaking(self)
       await quiz.start()
+      expectFormReplaced()
+      // The verdict lands shrinking from a swell, and is photographed once it has come to rest.
       expect(AccessibilityID.verdictCorrect, "The word, heard and graded correct.")
+        .waitUntilFrameStable()
       try await capture(.speaking)
       #if !os(macOS)
         await quiz.close()
@@ -132,8 +135,12 @@
     /// The HSK Level 1 syllabus, drilled into its words.
     private func capturePracticeCharacters() async throws {
       await goToPracticeCharacters()
-      await tap(AccessibilityID.characterSetLevel("Level 1"), "The HSK Level 1 set.")
+      let level = await tap(AccessibilityID.characterSetLevel("Level 1"), "The HSK Level 1 set.")
       expect(AccessibilityID.characterWordCell, "The level's words.")
+      // A Mac keeps the levels on show, in the sidebar beside the words.
+      #if !os(macOS)
+        level.assertHidden("The level's words finish sliding in over the levels.")
+      #endif
       try await capture(.practiceCharacters)
     }
 
@@ -141,7 +148,14 @@
     private func captureListening() async throws {
       await openListeningQuizConfiguration()
       await startQuiz()
+      expectFormReplaced()
       try await capture(.listening)
+    }
+
+    /// Waits for a started quiz's configuration form to go. The quiz's elements exist from the
+    /// moment it starts to replace the form, so only the form's leaving shows it has arrived.
+    private func expectFormReplaced() {
+      el(AccessibilityID.quizStartButton).assertHidden("The quiz finishes replacing its form.")
     }
 
     #if os(macOS)
@@ -173,8 +187,7 @@
       /// keeps whatever its title becomes.
       var macScene: String {
         switch self {
-          case .handwriting, .wordEntry: "dictionary"
-          case .lookUp: "practice-sentences"
+          case .handwriting, .lookUp, .wordEntry: "dictionary"
           case .review: "recognition-quiz"
           case .speaking: "speaking-quiz"
           case .practiceCharacters: "practice-characters"

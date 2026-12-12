@@ -22,6 +22,23 @@
       "NSRequiresAquaSystemAppearance": true
     ]
 
+    /// The scenes whose windows are photographed with a sidebar.
+    private static let splitViewScenes = ["dictionary", "practice-characters"]
+
+    /// Lays each photographed sidebar out as a first launch does, sized to fit its content, rather
+    /// than at the width this Mac's own use of the app last saved. An empty list in the argument
+    /// domain hides the saved width.
+    private static let freshSidebars = [String: DefaultsValue](
+      uniqueKeysWithValues: splitViewScenes.map {
+        ("NSSplitView Subview Frames \($0), SidebarNavigationSplitView", .string("()"))
+      }
+    )
+
+    /// Everything the app is launched with in the argument domain.
+    private static var launchDefaults: [String: DefaultsValue] {
+      lightAppearance.merging(freshSidebars) { $1 }
+    }
+
     override func setUpWithError() throws {
       try super.setUpWithError()
       try XCTSkipUnless(
@@ -35,7 +52,7 @@
     }
 
     override func prepareForLaunch() {
-      app.launchArguments += PromoLaunch(defaults: Self.lightAppearance).arguments
+      app.launchArguments += PromoLaunch(defaults: Self.launchDefaults).arguments
     }
 
     func testCaptureStills() async throws {
