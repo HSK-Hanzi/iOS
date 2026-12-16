@@ -3,14 +3,14 @@
 //  ZiliUITests
 //
 
-// The UI test target links XCTest, not Swift Testing, so XCTest's own assertions are all that's
-// available; XCUITestKit adds the waits/taps that survive slow-CI accessibility flakes.
-// This is a shared base class of test helpers, not a test case with its own tests: its verbs are
+// This is a shared base class of test helpers, not a suite with its own tests: its verbs are
 // deliberately non-private so subclasses can drive the app through them, and they read best grouped
 // by what they do (elements, then navigation) rather than in the rule's property-then-method order.
-// swiftlint:disable prefer_nimble test_case_accessibility type_contents_order final_test_case
+// swiftlint:disable type_contents_order
 
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// The base for every Zili UI test. It launches the app in its deterministic `-uiTesting` mode and
@@ -22,11 +22,24 @@ import XCUITestKit
 /// identifiers are unique across the screens that can be on-screen at once, so a flow never has to
 /// know which window its element lives in. Navigation verbs only bring the right screen forward —
 /// tapping a tab on iOS and visionOS, opening or raising a window on macOS.
-class ZiliUITestCase: XCTestCase {
+///
+/// A helper that finds its screen missing throws, ending the test at the first failure rather than
+/// letting every later step wait out its own timeout.
+@MainActor
+class ZiliUITestCase {
   private(set) var app: XCUIApplication!
 
-  override func setUpWithError() throws {
-    continueAfterFailure = false
+  init() {}
+
+  /// Quits the app before the test ends, so the next test's launch has no instance to terminate.
+  ///
+  /// XCTest watches the apps a test leaves running into the next test. When the next launch
+  /// terminates one, XCTest takes that for a possible crash and waits twenty seconds for a crash
+  /// report on the main run loop, with the next test running inside the wait. When the twenty
+  /// seconds run out, the wait interrupts whatever blocking call that test is making: an element
+  /// wait returns `false`, and a VoiceOver step throws.
+  isolated deinit {
+    app?.terminate()
   }
 
   /// The deterministic content a launch pre-populates, mirroring the app's `SEED` launch
@@ -68,7 +81,7 @@ class ZiliUITestCase: XCTestCase {
     failLexiconLoad: Bool = false,
     speech: SpeechScript? = nil,
     voicePrompt: VoicePrompt? = nil
-  ) -> XCUIApplication {
+  ) async throws -> XCUIApplication {
     let app = XCUIApplication()
     self.app = app
     // Every switch carries a value, including the bare-looking `-uiTesting`. The argument domain
@@ -97,17 +110,17 @@ class ZiliUITestCase: XCTestCase {
     #if os(macOS)
       // The app's Window scenes don't present reliably at launch, so wait only for the app to come
       // up, then open the Dictionary window deterministically with its ⌘1 shortcut.
-      app.launchAndWaitUntilReady { app in app.menuBars.firstMatch }
-      app.focusWindow(MacWindow.dictionary, openingWith: "1")
+      await app.launchAndWaitUntilReady { app in app.menuBars.firstMatch }
+      await app.focusWindow(MacWindow.dictionary, openingWith: "1")
       let ready =
         failLexiconLoad
         ? app.descendant(id: AccessibilityID.loadFailureRetry)
         : app.windows[MacWindow.dictionary].searchFields.firstMatch
       // The window is only ready once the lexicon is loaded, which takes far longer than an
       // ordinary element wait — and the File menu's quiz items stay inert until it is.
-      XCTAssertTrue(ready.wait(scaledSeconds: 60), "The app opened its first window.")
+      try #require(await ready.wait(scaledSeconds: 60), "The app opened its first window.")
     #else
-      app.launchAndWaitUntilReady { app in
+      await app.launchAndWaitUntilReady { app in
         failLexiconLoad
           ? app.descendant(id: AccessibilityID.loadFailureRetry)
           : tabButton(Tab.dictionary)
@@ -137,9 +150,13 @@ class ZiliUITestCase: XCTestCase {
   /// Waits for the element with `identifier`, asserts it appeared, then taps it once its frame
   /// settles (see ``tapWhenSettled(_:)``). Returns the element for chaining.
   @discardableResult
-  func tap(_ identifier: String, _ message: String = "") async -> XCUIElement {
+  func tap(_ identifier: String, _ message: String = "") async throws -> XCUIElement {
     let element = el(identifier)
-    XCTAssertTrue(element.wait(), message.isEmpty ? "No element \(identifier) to tap." : message)
+    let found = await element.wait()
+    try #require(
+      found,
+      Comment(rawValue: message.isEmpty ? "No element \(identifier) to tap." : message)
+    )
     await tapWhenSettled(element)
     return element
   }
@@ -147,14 +164,14 @@ class ZiliUITestCase: XCTestCase {
   /// Taps `element` once its frame stops moving, so a tap can't race a mid-relayout Form.
   ///
   /// On iOS and macOS, XCUITestKit's
-  /// ``XCUIElement/coordinateTapWhenFrameStable(timeout:holdFor:file:line:)`` taps the center
+  /// ``XCUIElement/coordinateTapWhenFrameStable(timeout:holdFor:sourceLocation:)`` taps the center
   /// coordinate, which reliably hits combined-accessibility rows and Liquid Glass controls that
   /// report the wrong activation point or `isHittable == false`. visionOS takes the element's own
   /// tap instead: a coordinate press there never selects a `List` row, and its controls report
   /// hit points a tap can trust.
   func tapWhenSettled(_ element: XCUIElement) async {
     #if os(visionOS)
-      element.waitUntilFrameStable()
+      await element.waitUntilFrameStable()
       element.tap()
     #else
       await element.coordinateTapWhenFrameStable()
@@ -166,19 +183,24 @@ class ZiliUITestCase: XCTestCase {
   /// responder), so a tap that should have opened a detail lands as a keyboard dismissal instead;
   /// the second tap then goes through. Use this for any tap that follows text entry.
   @discardableResult
-  func tap(_ tapID: String, until destinationID: String, _ message: String = "") async
+  func tap(_ tapID: String, until destinationID: String, _ message: String = "") async throws
     -> XCUIElement
   {
     let target = el(tapID)
-    XCTAssertTrue(target.wait(), "No element \(tapID) to tap.")
+    let found = await target.wait()
+    try #require(found, "No element \(tapID) to tap.")
     await tapWhenSettled(target)
     let destination = el(destinationID)
-    if !destination.wait() {
+    if await !destination.wait() {
       await tapWhenSettled(target)
     }
-    XCTAssertTrue(
-      destination.wait(),
-      message.isEmpty ? "\(destinationID) never appeared after tapping \(tapID)." : message
+    let appeared = await destination.wait()
+    try #require(
+      appeared,
+      Comment(
+        rawValue: message.isEmpty
+          ? "\(destinationID) never appeared after tapping \(tapID)." : message
+      )
     )
     return destination
   }
@@ -188,17 +210,21 @@ class ZiliUITestCase: XCTestCase {
   /// A list's first row can hug the top edge under a search bar, or sit under the keyboard, where a
   /// coordinate tap is silently dropped; a mid-band row is reliably on-screen and hittable.
   @discardableResult
-  func tapVisible(_ tapID: String, until destinationID: String, _ message: String = "") async
-    -> XCUIElement
+  func tapVisible(_ tapID: String, until destinationID: String, _ message: String = "")
+    async throws -> XCUIElement
   {
     let destination = el(destinationID)
     for _ in 0..<2 {
       guard await tapFirstVisible(tapID) else { break }
-      if destination.wait() { return destination }
+      if await destination.wait() { return destination }
     }
-    XCTAssertTrue(
-      destination.wait(),
-      message.isEmpty ? "\(destinationID) never appeared after tapping \(tapID)." : message
+    let appeared = await destination.wait()
+    try #require(
+      appeared,
+      Comment(
+        rawValue: message.isEmpty
+          ? "\(destinationID) never appeared after tapping \(tapID)." : message
+      )
     )
     return destination
   }
@@ -207,7 +233,7 @@ class ZiliUITestCase: XCTestCase {
   /// falling back to the first match. Returns whether anything was tapped.
   private func tapFirstVisible(_ identifier: String) async -> Bool {
     let query = app.descendants(matching: .any).matching(identifier: identifier)
-    guard query.firstMatch.wait() else { return false }
+    guard await query.firstMatch.wait() else { return false }
     let window = contentFrame
     let band = (window.minY + window.height * 0.15)...(window.minY + window.height * 0.55)
     for element in query.allElementsBoundByIndex
@@ -229,47 +255,56 @@ class ZiliUITestCase: XCTestCase {
     #endif
   }
 
-  /// Taps the round's Next button and waits for it to leave with the card it graded, so the next
-  /// look at the round finds the following card rather than the outgoing one's controls.
-  func tapNext() {
-    let next = el(AccessibilityID.quizNextButton)
-    next.forceTap()
-    next.waitUntilGone()
+  /// Matches an application that is running in the foreground.
+  var isForeground: NSPredicate {
+    NSPredicate(format: "state == %d", XCUIApplication.State.runningForeground.rawValue)
   }
 
-  /// Asserts an element with `identifier` appears within the (scaled) timeout.
+  /// Taps the round's Next button and waits for it to leave with the card it graded, so the next
+  /// look at the round finds the following card rather than the outgoing one's controls.
+  func tapNext() async {
+    let next = el(AccessibilityID.quizNextButton)
+    next.forceTap()
+    await next.waitUntilGone()
+  }
+
+  /// Requires an element with `identifier` to appear within the (scaled) timeout.
   @discardableResult
-  func expect(_ identifier: String, _ message: String = "") -> XCUIElement {
+  func expect(_ identifier: String, _ message: String = "") async throws -> XCUIElement {
     let element = el(identifier)
-    XCTAssertTrue(element.wait(), message.isEmpty ? "\(identifier) never appeared." : message)
+    let appeared = await element.wait()
+    try #require(
+      appeared,
+      Comment(rawValue: message.isEmpty ? "\(identifier) never appeared." : message)
+    )
     return element
   }
 
-  /// Asserts the text `element` renders comes to begin with `prefix` within the (scaled) timeout.
+  /// Requires the text `element` renders to come to begin with `prefix` within the (scaled) timeout.
   ///
   /// Two platform facts shape this. An element carrying an accessibility identifier of its own —
   /// the quiz's progress pill, say — is matched on that identifier, so its text is only readable
   /// once the element is in hand rather than by looking it up. And a `Text` reports its content as
   /// the accessibility label on iOS but as the *value* on macOS, so both are matched.
-  @discardableResult
-  func expectText(of element: XCUIElement, beginningWith prefix: String, _ message: String) -> Bool
+  func expectText(of element: XCUIElement, beginningWith prefix: String, _ message: String)
+    async throws
   {
     let predicate = NSPredicate(
       format: "label BEGINSWITH %@ OR value BEGINSWITH %@",
       prefix,
       prefix
     )
-    let matched =
-      (element.exists && predicate.evaluate(with: element)) || element.waitFor(predicate)
-    XCTAssertTrue(matched, message)
-    return matched
+    let alreadyMatches = element.exists && predicate.evaluate(with: element)
+    let matched = alreadyMatches ? true : await element.waitFor(predicate)
+    try #require(matched, Comment(rawValue: message))
   }
 
   /// Types `text` into `field`, focusing it first. Bridges the platforms: iOS uses XCUITestKit's
   /// keyboard-aware `clearAndType`; macOS clicks and types. The visionOS simulator types through
   /// its hardware keyboard too — no soft keyboard rises into the app — so it taps and types.
-  func type(_ text: String, into field: XCUIElement) {
-    XCTAssertTrue(field.wait(), "Text field to type into.")
+  func type(_ text: String, into field: XCUIElement) async throws {
+    let found = await field.wait()
+    try #require(found, "Text field to type into.")
     #if os(macOS)
       field.click()
       field.typeText(text)
@@ -277,7 +312,7 @@ class ZiliUITestCase: XCTestCase {
       field.tap()
       field.typeText(text)
     #else
-      field.clearAndType(text, app: app)
+      await field.clearAndType(text, app: app)
     #endif
   }
 
@@ -286,15 +321,15 @@ class ZiliUITestCase: XCTestCase {
   ///
   /// An iPad's keyboard has a key of its own that hides it, which works where the nav-bar tap and
   /// swipe don't: a search field in a split view's sidebar keeps its keyboard through both.
-  func dismissKeyboard() {
+  func dismissKeyboard() async {
     #if os(iOS)
       guard app.keyboards.firstMatch.exists else { return }
       let hideKey = app.keyboards.buttons[Self.hideKeyboardKey]
       if hideKey.exists {
         hideKey.tap()
-        app.keyboards.firstMatch.assertHidden("The keyboard hides.")
+        await app.keyboards.firstMatch.assertHidden("The keyboard hides.")
       } else {
-        app.dismissKeyboardStable()
+        await app.dismissKeyboardStable()
       }
     #endif
   }
@@ -350,9 +385,9 @@ class ZiliUITestCase: XCTestCase {
 
     /// Opens the Practice window titled `title` from `item` in the Practice menu's `skill` submenu,
     /// and brings it forward.
-    func openPracticeWindow(_ title: String, choosing item: String, in skill: String) {
+    func openPracticeWindow(_ title: String, choosing item: String, in skill: String) async {
       choose(item, in: skill, fromMenu: "Practice")
-      app.focusWindow(title)
+      await app.focusWindow(title)
     }
 
   #else
@@ -388,7 +423,7 @@ class ZiliUITestCase: XCTestCase {
   /// attach a second automation session to it, and that stale session can leave later launches in
   /// the same runner unable to receive synthesized keystrokes.
   func follow(link: String) throws {
-    let url = try XCTUnwrap(URL(string: link), "A well-formed link.")
+    let url = try #require(URL(string: link), "A well-formed link.")
     #if os(macOS)
       XCUIDevice.shared.system.open(url)
     #else
@@ -397,68 +432,68 @@ class ZiliUITestCase: XCTestCase {
   }
 
   /// Brings the dictionary forward: the Dictionary tab on iOS, the Dictionary window on macOS.
-  func goToDictionary() {
+  func goToDictionary() async {
     #if os(macOS)
-      app.focusWindow(MacWindow.dictionary, openingWith: "1")
+      await app.focusWindow(MacWindow.dictionary, openingWith: "1")
     #else
       tapTab(Tab.dictionary)
     #endif
   }
 
   /// Reaches the Reading Characters browser (the HSK level grid).
-  func goToPracticeCharacters() async {
+  func goToPracticeCharacters() async throws {
     #if os(macOS)
-      app.focusWindow(MacWindow.practiceCharacters, openingWith: "2")
+      await app.focusWindow(MacWindow.practiceCharacters, openingWith: "2")
     #else
-      await openPracticeCard(AccessibilityID.practiceCharactersCard, of: "reading")
+      try await openPracticeCard(AccessibilityID.practiceCharactersCard, of: "reading")
     #endif
   }
 
   /// Reaches the Grammar levels.
-  func goToPracticeGrammar() async {
+  func goToPracticeGrammar() async throws {
     #if os(macOS)
-      app.focusWindow(MacWindow.practiceGrammar, openingWith: "4")
+      await app.focusWindow(MacWindow.practiceGrammar, openingWith: "4")
     #else
-      await openPracticeCard(AccessibilityID.practiceGrammarCard, of: "reading")
+      try await openPracticeCard(AccessibilityID.practiceGrammarCard, of: "reading")
     #endif
   }
 
   /// Reaches the Tones grid.
-  func goToPracticeTones() async {
+  func goToPracticeTones() async throws {
     #if os(macOS)
-      app.focusWindow(MacWindow.practiceTones, openingWith: "5")
+      await app.focusWindow(MacWindow.practiceTones, openingWith: "5")
     #else
-      await openPracticeCard(AccessibilityID.practiceTonesCard, of: "speaking")
+      try await openPracticeCard(AccessibilityID.practiceTonesCard, of: "speaking")
     #endif
   }
 
   /// Opens speaking practice onto its configuration form.
-  func openSpeakingPracticeConfiguration() async {
+  func openSpeakingPracticeConfiguration() async throws {
     #if os(macOS)
-      app.focusWindow(MacWindow.practiceSpeaking, openingWith: "6")
+      await app.focusWindow(MacWindow.practiceSpeaking, openingWith: "6")
     #else
-      await openPracticeCard(AccessibilityID.practiceSpeakingCard, of: "speaking")
+      try await openPracticeCard(AccessibilityID.practiceSpeakingCard, of: "speaking")
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   /// Reaches the Reading Sentences browser (the Favorites and Missed sets).
-  func goToPracticeSentences() async {
+  func goToPracticeSentences() async throws {
     #if os(macOS)
-      app.focusWindow(MacWindow.practiceSentences, openingWith: "3")
+      await app.focusWindow(MacWindow.practiceSentences, openingWith: "3")
     #else
-      await openPracticeCard(AccessibilityID.practiceSentencesCard, of: "reading")
+      try await openPracticeCard(AccessibilityID.practiceSentencesCard, of: "reading")
     #endif
   }
 
   /// Opens a recognition (flashcard) quiz onto its configuration form.
-  func openRecognitionQuizConfiguration() async {
+  func openRecognitionQuizConfiguration() async throws {
     #if os(macOS)
       app.typeKey("n", modifierFlags: .command)
     #else
-      await openQuizCard(AccessibilityID.quizRecognitionCard)
+      try await openQuizCard(AccessibilityID.quizRecognitionCard)
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   /// Opens a drawing quiz onto its configuration form. Skips the calling test on visionOS, where
@@ -467,93 +502,93 @@ class ZiliUITestCase: XCTestCase {
     #if os(macOS)
       app.typeKey("n", modifierFlags: [.command, .shift])
     #elseif os(visionOS)
-      throw XCTSkip("visionOS has no drawing quiz.")
+      try Test.cancel("visionOS has no drawing quiz.")
     #else
-      await openQuizCard(AccessibilityID.quizDrawingCard)
+      try await openQuizCard(AccessibilityID.quizDrawingCard)
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   /// Opens a listening quiz onto its configuration form.
-  func openListeningQuizConfiguration() async {
+  func openListeningQuizConfiguration() async throws {
     #if os(macOS)
       app.typeKey("n", modifierFlags: [.command, .option])
     #else
-      await openQuizCard(AccessibilityID.quizListeningCard, of: "listening")
+      try await openQuizCard(AccessibilityID.quizListeningCard, of: "listening")
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   /// Opens a speaking quiz onto its configuration form.
-  func openSpeakingQuizConfiguration() async {
+  func openSpeakingQuizConfiguration() async throws {
     #if os(macOS)
       app.typeKey("n", modifierFlags: [.command, .control])
     #else
-      await openQuizCard(AccessibilityID.quizSpeakingCard, of: "speaking")
+      try await openQuizCard(AccessibilityID.quizSpeakingCard, of: "speaking")
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   /// Opens a quiz on picking words out by ear onto its configuration form.
-  func openListeningCharactersQuizConfiguration() async {
+  func openListeningCharactersQuizConfiguration() async throws {
     #if os(macOS)
       choose("Characters", in: "New Listening Quiz", fromMenu: "Quiz")
     #else
-      await openQuizCard(AccessibilityID.quizListeningCharactersCard, of: "listening")
+      try await openQuizCard(AccessibilityID.quizListeningCharactersCard, of: "listening")
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   /// Opens practice at picking words out by ear onto its configuration form.
-  func openListeningCharactersPracticeConfiguration() async {
+  func openListeningCharactersPracticeConfiguration() async throws {
     #if os(macOS)
-      openPracticeWindow(
+      await openPracticeWindow(
         MacWindow.practiceListeningCharacters,
         choosing: "Characters",
         in: "Listening"
       )
     #else
-      await openPracticeCard(AccessibilityID.practiceListeningCharactersCard, of: "listening")
+      try await openPracticeCard(AccessibilityID.practiceListeningCharactersCard, of: "listening")
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   /// Opens practice at hearing sentences and typing them back onto its configuration form.
-  func openListeningSentencesPracticeConfiguration() async {
+  func openListeningSentencesPracticeConfiguration() async throws {
     #if os(macOS)
-      openPracticeWindow(
+      await openPracticeWindow(
         MacWindow.practiceListeningSentences,
         choosing: "Sentences",
         in: "Listening"
       )
     #else
-      await openPracticeCard(AccessibilityID.practiceListeningSentencesCard, of: "listening")
+      try await openPracticeCard(AccessibilityID.practiceListeningSentencesCard, of: "listening")
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   /// Opens a quiz on reading sentences aloud onto its configuration form.
-  func openSpeakingSentencesQuizConfiguration() async {
+  func openSpeakingSentencesQuizConfiguration() async throws {
     #if os(macOS)
       choose("Sentences", in: "New Speaking Quiz", fromMenu: "Quiz")
     #else
-      await openQuizCard(AccessibilityID.quizSpeakingSentencesCard, of: "speaking")
+      try await openQuizCard(AccessibilityID.quizSpeakingSentencesCard, of: "speaking")
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   /// Opens practice at saying sentences back onto its configuration form.
-  func openSpeakingSentencesPracticeConfiguration() async {
+  func openSpeakingSentencesPracticeConfiguration() async throws {
     #if os(macOS)
-      openPracticeWindow(
+      await openPracticeWindow(
         MacWindow.practiceSpeakingSentences,
         choosing: "Sentences",
         in: "Speaking"
       )
     #else
-      await openPracticeCard(AccessibilityID.practiceSpeakingSentencesCard, of: "speaking")
+      try await openPracticeCard(AccessibilityID.practiceSpeakingSentencesCard, of: "speaking")
     #endif
-    expectConfigurationForm()
+    try await expectConfigurationForm()
   }
 
   #if !os(macOS)
@@ -563,42 +598,43 @@ class ZiliUITestCase: XCTestCase {
 
     /// Opens a Practice mode from its card: the card of its skill first, when the skill has several
     /// modes, then the mode's own.
-    private func openPracticeCard(_ identifier: String, of skill: String? = nil) async {
+    private func openPracticeCard(_ identifier: String, of skill: String? = nil) async throws {
       tapTab(Tab.practice)
-      await openCard(identifier, of: skill, in: "practice")
+      try await openCard(identifier, of: skill, in: "practice")
     }
 
     /// Opens a quiz from its card: the card of its skill first, when the skill has several quizzes,
     /// then the quiz's own.
-    private func openQuizCard(_ identifier: String, of skill: String? = nil) async {
+    private func openQuizCard(_ identifier: String, of skill: String? = nil) async throws {
       tapTab(Tab.quiz)
-      await openCard(identifier, of: skill, in: "quiz")
+      try await openCard(identifier, of: skill, in: "quiz")
     }
 
     /// Taps the mode's card, reaching it through its skill's card when it isn't on the tab's first
     /// level — a skill with a single mode shows that mode's card there instead of its own.
-    private func openCard(_ identifier: String, of skill: String?, in tab: String) async {
+    private func openCard(_ identifier: String, of skill: String?, in tab: String) async throws {
       if let skill {
         let skillCard = AccessibilityID.skillCard(skill, in: tab)
-        if firstLevelShows(skillCard, insteadOf: identifier) {
-          await tapCard(skillCard, "The \(skill) card.")
+        if await firstLevelShows(skillCard, insteadOf: identifier) {
+          try await tapCard(skillCard, "The \(skill) card.")
         }
       }
-      await tapCard(identifier, "The \(identifier) card.")
+      try await tapCard(identifier, "The \(identifier) card.")
     }
 
     /// Whether the tab's first level shows the skill's card rather than the mode's own: the skill's
     /// card is already there, or the mode's doesn't appear in time.
-    private func firstLevelShows(_ skillCard: String, insteadOf mode: String) -> Bool {
-      el(skillCard).exists || !el(mode).wait(timeout: Self.firstLevelTimeout)
+    private func firstLevelShows(_ skillCard: String, insteadOf mode: String) async -> Bool {
+      if el(skillCard).exists { return true }
+      return await !el(mode).wait(timeout: Self.firstLevelTimeout)
     }
 
-    private func tapCard(_ identifier: String, _ message: String) async {
-      let card = expect(identifier, message)
+    private func tapCard(_ identifier: String, _ message: String) async throws {
+      let card = try await expect(identifier, message)
       #if os(visionOS)
         await tapWhenSettled(card)
       #else
-        tapClearOfTabBar(card)
+        await tapClearOfTabBar(card)
       #endif
     }
   #endif
@@ -607,11 +643,11 @@ class ZiliUITestCase: XCTestCase {
     /// Taps the middle of the part of `card` the floating tab bar leaves uncovered. The bar overlaps
     /// the last card: on a short phone the cards scroll, and scrolling to the end lifts the card
     /// clear; on a tall one they fit and can't scroll, so only the card's top shows above the bar.
-    private func tapClearOfTabBar(_ card: XCUIElement) {
-      card.waitUntilFrameStable()
+    private func tapClearOfTabBar(_ card: XCUIElement) async {
+      await card.waitUntilFrameStable()
       if card.frame.maxY > tabBarTop {
         app.scrollViews.firstMatch.swipeUp()
-        card.waitUntilFrameStable()
+        await card.waitUntilFrameStable()
       }
       let frame = card.frame
       let uncovered = min(frame.maxY, tabBarTop) - frame.minY
@@ -629,18 +665,19 @@ class ZiliUITestCase: XCTestCase {
   /// Asserts a quiz configuration form came up, by its Start button. A visionOS window or the iPhone
   /// Duo's outer display is too short for the taller forms, and a form leaves a row it hasn't
   /// scrolled to out of the accessibility tree, so a Start that doesn't turn up is scrolled to.
-  private func expectConfigurationForm() {
+  private func expectConfigurationForm() async throws {
     let start = el(AccessibilityID.quizStartButton)
     #if os(visionOS)
-      if !start.wait() {
+      if await !start.wait() {
         scrollForm(toward: start)
       }
     #elseif os(iOS)
-      if !start.wait() {
-        app.scrollToElement(start)
+      if await !start.wait() {
+        await app.scrollToElement(start)
       }
     #endif
-    XCTAssertTrue(start.wait(), "The quiz configuration form.")
+    let shown = await start.wait()
+    try #require(shown, "The quiz configuration form.")
   }
 
   #if os(visionOS)
@@ -659,13 +696,13 @@ class ZiliUITestCase: XCTestCase {
   #endif
 
   /// Reaches Settings: the Settings tab on iOS, the Settings window (⌘,) on macOS.
-  func goToSettings() {
+  func goToSettings() async throws {
     #if os(macOS)
       app.typeKey(",", modifierFlags: .command)
     #else
       tapTab(Tab.settings)
     #endif
-    expect(AccessibilityID.settingsScriptPicker, "The Settings screen.")
+    try await expect(AccessibilityID.settingsScriptPicker, "The Settings screen.")
   }
 
   /// Starts the quiz from its configuration form and waits for the first card's progress pill.
@@ -673,22 +710,22 @@ class ZiliUITestCase: XCTestCase {
   /// out on a quiz that never dealt; when the pill doesn't appear,
   /// ``XCUIElement/tap(untilExists:using:timeout:)`` re-taps with escalating force until it does,
   /// stopping once Start has navigated away.
-  func startQuiz() async {
-    await tapStart()
+  func startQuiz() async throws {
+    try await tapStart()
     let progress = el(AccessibilityID.quizProgress)
-    if progress.wait() { return }
-    let dealt = el(AccessibilityID.quizStartButton).tap(
+    if await progress.wait() { return }
+    let dealt = await el(AccessibilityID.quizStartButton).tap(
       untilExists: progress,
       using: XCUIElement.TapStrategy.escalating
     )
-    XCTAssertTrue(dealt, "The quiz deals its first card.")
+    try #require(dealt, "The quiz deals its first card.")
   }
 
   /// Taps the configuration form's Start button, without waiting for a card — for a quiz that may
   /// stop short of dealing one.
-  func tapStart() async {
-    revealStartButton()
-    await tap(AccessibilityID.quizStartButton, "Start Quiz.")
+  func tapStart() async throws {
+    await revealStartButton()
+    try await tap(AccessibilityID.quizStartButton, "Start Quiz.")
   }
 
   /// Scrolls a quiz configuration form so its foot-pinned Start button clears the bottom tab bar.
@@ -697,11 +734,11 @@ class ZiliUITestCase: XCTestCase {
   /// ``XCUIApplication/scrollIntoSafeBand(_:in:topFraction:bottomFraction:maxAttempts:)`` nudges it
   /// into the band clear of the floating bars. A no-op on macOS and visionOS, which have no bottom
   /// tab bar to clear.
-  private func revealStartButton() {
+  private func revealStartButton() async {
     #if os(iOS)
-      app.scrollIntoSafeBand(el(AccessibilityID.quizStartButton))
+      await app.scrollIntoSafeBand(el(AccessibilityID.quizStartButton))
     #endif
   }
 }
 
-// swiftlint:enable prefer_nimble test_case_accessibility type_contents_order final_test_case
+// swiftlint:enable type_contents_order

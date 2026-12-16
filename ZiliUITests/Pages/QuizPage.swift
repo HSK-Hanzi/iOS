@@ -3,7 +3,8 @@
 //  ZiliUITests
 //
 
-import XCTest
+import Foundation
+import XCUIAutomation
 import XCUITestKit
 
 /// A quiz, from its configuration form through its running deck to the results seal. One page covers
@@ -50,8 +51,8 @@ struct QuizPage: Page {
 
   /// Opens a recognition (flashcard) quiz onto its configuration form.
   @discardableResult
-  static func openRecognition(_ test: ZiliUITestCase) async -> Self {
-    await test.openRecognitionQuizConfiguration()
+  static func openRecognition(_ test: ZiliUITestCase) async throws -> Self {
+    try await test.openRecognitionQuizConfiguration()
     return Self(test: test)
   }
 
@@ -64,41 +65,43 @@ struct QuizPage: Page {
 
   /// Opens a listening quiz onto its configuration form.
   @discardableResult
-  static func openListening(_ test: ZiliUITestCase) async -> Self {
-    await test.openListeningQuizConfiguration()
+  static func openListening(_ test: ZiliUITestCase) async throws -> Self {
+    try await test.openListeningQuizConfiguration()
     return Self(test: test)
   }
 
   /// Opens a speaking quiz onto its configuration form.
   @discardableResult
-  static func openSpeaking(_ test: ZiliUITestCase) async -> Self {
-    await test.openSpeakingQuizConfiguration()
+  static func openSpeaking(_ test: ZiliUITestCase) async throws -> Self {
+    try await test.openSpeakingQuizConfiguration()
     return Self(test: test)
   }
 
   /// Opens speaking practice onto its configuration form.
   @discardableResult
-  static func openSpeakingPractice(_ test: ZiliUITestCase) async -> Self {
-    await test.openSpeakingPracticeConfiguration()
+  static func openSpeakingPractice(_ test: ZiliUITestCase) async throws -> Self {
+    try await test.openSpeakingPracticeConfiguration()
     return Self(test: test)
   }
 
   // MARK: - Actions
 
   /// Starts the quiz from its configuration form and waits for the first card's progress pill.
-  func start() async {
-    await test.startQuiz()
+  func start() async throws {
+    try await test.startQuiz()
   }
 
   /// Asserts the quiz reached its results seal.
   @discardableResult
-  func expectResults(_ message: String = "The quiz reaches its results.") -> XCUIElement {
-    test.expect(AccessibilityID.quizResults, message)
+  func expectResults(_ message: String = "The quiz reaches its results.") async throws
+    -> XCUIElement
+  {
+    try await test.expect(AccessibilityID.quizResults, message)
   }
 
   /// Ends the quiz in progress, leaving the cards undealt.
-  func close() async {
-    await test.tap(AccessibilityID.quizCloseButton, "Close the quiz.")
+  func close() async throws {
+    try await test.tap(AccessibilityID.quizCloseButton, "Close the quiz.")
   }
 
   /// Judges the recognition quiz's current card correct.
@@ -107,19 +110,18 @@ struct QuizPage: Page {
   }
 
   /// Types `answer` into the listening answer field.
-  func typeAnswer(_ answer: String) {
-    test.type(answer, into: answerField)
+  func typeAnswer(_ answer: String) async throws {
+    try await test.type(answer, into: answerField)
   }
 
   /// Grades the typed listening answer, swapping in its reveal.
-  func submitAnswer() async {
-    await test.tap(AccessibilityID.listeningSubmit, "Check the typed answer.")
+  func submitAnswer() async throws {
+    try await test.tap(AccessibilityID.listeningSubmit, "Check the typed answer.")
   }
 
   /// Waits for the progress pill to read `card` of `deckSize`.
-  @discardableResult
-  func expectProgress(card: Int, of deckSize: Int, _ message: String) -> Bool {
-    test.expectText(of: progress, beginningWith: "\(card) / \(deckSize)", message)
+  func expectProgress(card: Int, of deckSize: Int, _ message: String) async throws {
+    try await test.expectText(of: progress, beginningWith: "\(card) / \(deckSize)", message)
   }
 
   #if os(macOS)
@@ -136,9 +138,8 @@ struct QuizPage: Page {
 
     /// Waits for the progress pill to reach `card`. Only the card is matched, not the deck size
     /// after it, so a changed default deck doesn't turn these into assertions about nothing.
-    @discardableResult
-    func expectProgress(card: Int, _ message: String) -> Bool {
-      test.expectText(of: progress, beginningWith: "\(card) / ", message)
+    func expectProgress(card: Int, _ message: String) async throws {
+      try await test.expectText(of: progress, beginningWith: "\(card) / ", message)
     }
   #endif
 }

@@ -3,10 +3,10 @@
 //  ZiliUITests
 //
 
-// swiftlint:disable prefer_nimble
-
 #if os(macOS)
-  import XCTest
+  import Foundation
+  import Testing
+  import XCUIAutomation
   import XCUIPromoKit
   import XCUITestKit
 
@@ -39,23 +39,15 @@
       lightAppearance.merging(freshSidebars) { $1 }
     }
 
-    override func setUpWithError() throws {
-      try super.setUpWithError()
-      try XCTSkipUnless(
-        ProcessInfo.processInfo.environment[PromoLaunch.localeVariable] != nil,
-        "Only `promokit mac-stills` captures the Mac App Store stills."
-      )
-    }
-
-    override func tearDown() async throws {
-      await app?.terminate()
-    }
-
     override func prepareForLaunch() {
       app.launchArguments += PromoLaunch(defaults: Self.launchDefaults).arguments
     }
 
-    func testCaptureStills() async throws {
+    @Test
+    func captureStills() async throws {
+      guard ProcessInfo.processInfo.environment[PromoLaunch.localeVariable] != nil else {
+        try Test.cancel("Only `promokit mac-stills` captures the Mac App Store stills.")
+      }
       try await takeTour()
     }
 
@@ -67,19 +59,20 @@
     override func capture(_ shot: Shot) async throws {
       let window = window(of: shot.macScene)
       app.activate()
-      XCTAssertTrue(
-        app.wait(for: .runningForeground, timeout: ScaledTimeouts.element)
-          && window.wait() && window.isHittable,
-        "The \(shot.macScene) window is in front, so its capture shows nothing but Zili."
+      let inFront = await app.waitFor(isForeground)
+      let windowShown = await window.wait()
+      try #require(
+        inFront && windowShown && window.isHittable,
+        Comment(
+          rawValue:
+            "The \(shot.macScene) window is in front, so its capture shows nothing but Zili."
+        )
       )
       try await PromoStill.capture(
         shot.rawValue,
         of: window,
-        ownedBy: Self.bundleIdentifier,
-        in: self
+        ownedBy: Self.bundleIdentifier
       )
     }
   }
 #endif
-
-// swiftlint:enable prefer_nimble

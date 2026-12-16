@@ -18,12 +18,12 @@
   },
   "takes": {
     "learning": {
-      "test": "ZiliUITests/PreviewRecording/testRecordPreview",
+      "test": "ZiliUITests/PreviewRecording/recordPreview()",
       "device": "iPhone 18 Pro Max"
     }
   },
   "stills": {
-    "test": "ZiliUITests/StoreScreenshots/testCaptureStills",
+    "test": "ZiliUITests/StoreScreenshots/captureStills()",
     "devices": [
       "iPhone 18 Pro Max",
       "iPad Pro 13-inch (M5)",
@@ -31,7 +31,7 @@
     ]
   },
   "mac": {
-    "test": "ZiliUITests/MacStoreScreenshots/testCaptureStills",
+    "test": "ZiliUITests/MacStoreScreenshots/captureStills()",
     "capture": "screen"
   }
 }

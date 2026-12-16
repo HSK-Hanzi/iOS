@@ -4,7 +4,9 @@
 //
 
 #if os(iOS) || os(macOS)
-  import XCTest
+  import Foundation
+  import Testing
+  import XCUIAutomation
   import XCUITestKit
 
   /// Walks the app's showcase screens for the App Store screenshots, calling ``capture(_:)`` at
@@ -44,12 +46,12 @@
 
     /// Captures the screen on show as `shot`. Each capture test supplies its own.
     func capture(_ shot: Shot) async throws {  // swiftlint:disable:this async_without_await
-      XCTFail("A capture test captures its own \(shot.rawValue) still.")
+      Issue.record("A capture test captures its own \(shot.rawValue) still.")
     }
 
     /// Launches the app with the tour's content and visits every showcase screen.
     func takeTour() async throws {
-      launch(seed: [.favorites, .misses], speech: .echo)
+      try await launch(seed: [.favorites, .misses], speech: .echo)
 
       try await captureHandwriting()
       try await captureLookUp()
@@ -68,12 +70,12 @@
     private func captureHandwriting() async throws {
       #if !os(macOS)
         try follow(link: Self.writtenWord)
-        WordEntryPage(test: self).expectVisible()
+        try await WordEntryPage(test: self).expectVisible()
 
-        let pad = await StrokePracticePage.open(fromEntryIn: self)
-        await pad.showHint()
+        let pad = try await StrokePracticePage.open(fromEntryIn: self)
+        try await pad.showHint()
         pad.draw(Array(StrokePracticePage.Stroke.wang.prefix(Self.strokesDrawn)))
-        pad.expectCorrectStrokes(Self.strokesDrawn)
+        try await pad.expectCorrectStrokes(Self.strokesDrawn)
         try await capture(.handwriting)
       #endif
     }
@@ -82,12 +84,12 @@
     /// on a Mac pointed at.
     private func captureLookUp() async throws {
       try follow(link: Self.exampledWord)
-      await WordEntryPage(test: self).openFirstExample()
+      try await WordEntryPage(test: self).openFirstExample()
       let sentences = PracticeSentencesPage(test: self)
       #if os(macOS)
-        sentences.peek(Self.lookedUpWord)
+        try await sentences.peek(Self.lookedUpWord)
       #else
-        await sentences.lookUp(Self.lookedUpWord)
+        try await sentences.lookUp(Self.lookedUpWord)
       #endif
       try await capture(.lookUp)
     }
@@ -96,66 +98,74 @@
     private func captureReview() async throws {
       try follow(link: "zili://review")
       let quiz = QuizPage(test: self)
-      quiz.expectProgress(card: 1, of: 3, "The review deals the favorites.")
+      try await quiz.expectProgress(card: 1, of: 3, "The review deals the favorites.")
       #if os(macOS)
         quiz.flipByKeyboard()
       #else
         app.windows.firstMatch.coordinate(withNormalizedOffset: Self.flashcardCenter).tap()
       #endif
-      Thread.sleep(forTimeInterval: Self.flipDuration)
+      try await Task.sleep(for: .seconds(Self.flipDuration))
       try await capture(.review)
       #if os(macOS)
-        closeWindow(of: Shot.review.macScene)
+        await closeWindow(of: Shot.review.macScene)
       #else
-        await quiz.close()
+        try await quiz.close()
       #endif
     }
 
     /// A word said aloud and checked, tones and all.
     private func captureSpeaking() async throws {
-      let quiz = await QuizPage.openSpeaking(self)
-      await quiz.start()
-      expectFormReplaced()
+      let quiz = try await QuizPage.openSpeaking(self)
+      try await quiz.start()
+      await expectFormReplaced()
       // The verdict lands shrinking from a swell, and is photographed once it has come to rest.
-      expect(AccessibilityID.verdictCorrect, "The word, heard and graded correct.")
-        .waitUntilFrameStable()
+      let verdict = try await expect(
+        AccessibilityID.verdictCorrect,
+        "The word, heard and graded correct."
+      )
+      await verdict.waitUntilFrameStable()
       try await capture(.speaking)
       #if !os(macOS)
-        await quiz.close()
+        try await quiz.close()
       #endif
     }
 
     /// 说's full entry, its readings and senses.
     private func captureWordEntry() async throws {
       try follow(link: Self.enteredWord)
-      WordEntryPage(test: self).expectVisible()
+      try await WordEntryPage(test: self).expectVisible()
       try await capture(.wordEntry)
     }
 
     /// The HSK Level 1 syllabus, drilled into its words.
     private func capturePracticeCharacters() async throws {
-      await goToPracticeCharacters()
-      let level = await tap(AccessibilityID.characterSetLevel("Level 1"), "The HSK Level 1 set.")
-      expect(AccessibilityID.characterWordCell, "The level's words.")
+      try await goToPracticeCharacters()
+      let level = try await tap(
+        AccessibilityID.characterSetLevel("Level 1"),
+        "The HSK Level 1 set."
+      )
+      try await expect(AccessibilityID.characterWordCell, "The level's words.")
       // A Mac keeps the levels on show, in the sidebar beside the words.
       #if !os(macOS)
-        level.assertHidden("The level's words finish sliding in over the levels.")
+        await level.assertHidden("The level's words finish sliding in over the levels.")
       #endif
       try await capture(.practiceCharacters)
     }
 
     /// A sentence to hear and type back.
     private func captureListening() async throws {
-      await openListeningQuizConfiguration()
-      await startQuiz()
-      expectFormReplaced()
+      try await openListeningQuizConfiguration()
+      try await startQuiz()
+      await expectFormReplaced()
       try await capture(.listening)
     }
 
     /// Waits for a started quiz's configuration form to go. The quiz's elements exist from the
     /// moment it starts to replace the form, so only the form's leaving shows it has arrived.
-    private func expectFormReplaced() {
-      el(AccessibilityID.quizStartButton).assertHidden("The quiz finishes replacing its form.")
+    private func expectFormReplaced() async {
+      await el(AccessibilityID.quizStartButton).assertHidden(
+        "The quiz finishes replacing its form."
+      )
     }
 
     #if os(macOS)
@@ -167,9 +177,9 @@
 
       /// Closes the front window, which is the scene `scene`'s, so the next screen's elements are
       /// the only ones of their kind left in the app.
-      private func closeWindow(of scene: String) {
+      private func closeWindow(of scene: String) async {
         app.typeKey("w", modifierFlags: .command)
-        window(of: scene).assertHidden("The \(scene) window closes.")
+        await window(of: scene).assertHidden("The \(scene) window closes.")
       }
     #endif
 

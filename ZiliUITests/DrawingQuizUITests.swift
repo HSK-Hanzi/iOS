@@ -3,7 +3,9 @@
 //  ZiliUITests
 //
 
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Driving the drawing quiz's chrome from configuration to results. The stroke canvas is a
@@ -15,25 +17,26 @@ final class DrawingQuizUITests: ZiliUITestCase {
   /// A round opens on its prompt, whose only control is "Draw it!"; the skip control appears once
   /// writing begins. Neither carries a stable deck size, so each card is advanced in two taps —
   /// begin writing, then skip — until the results seal appears.
-  func testSkipThroughDrawingQuizToResults() async throws {
-    launch()
+  @Test
+  func `Skip through drawing quiz to results`() async throws {
+    try await launch()
     try await openDrawingQuizConfiguration()
-    await startQuiz()
+    try await startQuiz()
 
     for _ in 0..<120 {
       if el(AccessibilityID.quizResults).exists { break }
 
       // Prompt phase: begin writing so the skip control appears.
       let beginWriting = el(AccessibilityID.drawingDrawButton)
-      if beginWriting.wait() { beginWriting.forceTap() }
+      if await beginWriting.wait() { beginWriting.forceTap() }
 
       if el(AccessibilityID.quizResults).exists { break }
 
       // Writing phase: the canvas can't be drawn on, so skip the card.
       let skip = el(AccessibilityID.quizSkipButton)
-      if skip.wait() { skip.forceTap() } else { break }
+      if await skip.wait() { skip.forceTap() } else { break }
     }
 
-    expect(AccessibilityID.quizResults, "The quiz reaches its results.")
+    try await expect(AccessibilityID.quizResults, "The quiz reaches its results.")
   }
 }

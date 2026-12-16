@@ -3,11 +3,9 @@
 //  ZiliUITests
 //
 
-// The prompt is a system alert whose buttons carry no identifiers, so this page resolves them by
-// hand and asserts with XCTest directly; the project has no Nimble dependency.
-// swiftlint:disable prefer_nimble
-
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// The launch prompt to download a better Mandarin voice, and the guide it leads to.
@@ -31,40 +29,44 @@ struct VoiceDownloadPage: Page {
   }
 
   /// Asserts the prompt is showing.
-  func expectPrompt(_ message: String = "The voice-download prompt.") {
-    XCTAssertTrue(acceptButton.wait(), message)
+  func expectPrompt(_ message: String = "The voice-download prompt.") async throws {
+    let shown = await acceptButton.wait()
+    try #require(shown, Comment(rawValue: message))
   }
 
   /// Asserts the prompt stays away.
-  func expectNoPrompt(_ message: String) {
-    XCTAssertFalse(acceptButton.wait(scaledSeconds: Self.absenceSeconds), message)
+  func expectNoPrompt(_ message: String) async throws {
+    let shown = await acceptButton.wait(scaledSeconds: Self.absenceSeconds)
+    try #require(!shown, Comment(rawValue: message))
   }
 
   /// Accepts the prompt: on the Mac this opens System Settings and the guide window; elsewhere the
   /// guide sheet alone.
-  func accept() async {
-    await tapWhenSettled(acceptButton)
+  func accept() async throws {
+    try await tapWhenSettled(acceptButton)
   }
 
   /// Answers "Remind Me Later".
-  func postpone() async {
-    await tapWhenSettled(alertButton("Remind Me Later"))
+  func postpone() async throws {
+    try await tapWhenSettled(alertButton("Remind Me Later"))
   }
 
   /// Answers "Don't Remind Me".
-  func decline() async {
-    await tapWhenSettled(alertButton("Don’t Remind Me"))
+  func decline() async throws {
+    try await tapWhenSettled(alertButton("Don’t Remind Me"))
   }
 
   /// Asserts the guide is showing, by its Open Settings button.
   @discardableResult
-  func expectGuide(_ message: String = "The voice-download guide.") -> XCUIElement {
-    test.expect(AccessibilityID.voiceGuideOpenSettings, message)
+  func expectGuide(_ message: String = "The voice-download guide.") async throws
+    -> XCUIElement
+  {
+    try await test.expect(AccessibilityID.voiceGuideOpenSettings, message)
   }
 
   /// Taps the guide's Open Settings button.
-  func openSettingsFromGuide() async {
-    await test.tap(AccessibilityID.voiceGuideOpenSettings, "The guide's Open Settings button.")
+  func openSettingsFromGuide() async throws {
+    try await test.tap(AccessibilityID.voiceGuideOpenSettings, "The guide's Open Settings button.")
   }
 
   /// A button of the prompt, looked up within the alert: the Mac shows an alert as a sheet on its
@@ -77,10 +79,9 @@ struct VoiceDownloadPage: Page {
     #endif
   }
 
-  private func tapWhenSettled(_ button: XCUIElement) async {
-    XCTAssertTrue(button.wait(), "The prompt's button to tap.")
+  private func tapWhenSettled(_ button: XCUIElement) async throws {
+    let found = await button.wait()
+    try #require(found, "The prompt's button to tap.")
     await test.tapWhenSettled(button)
   }
 }
-
-// swiftlint:enable prefer_nimble

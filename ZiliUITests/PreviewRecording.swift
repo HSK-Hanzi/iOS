@@ -3,10 +3,10 @@
 //  ZiliUITests
 //
 
-// swiftlint:disable prefer_nimble
-
 #if os(iOS)
-  import XCTest
+  import Foundation
+  import Testing
+  import XCUIAutomation
   import XCUIPromoKit
   import XCUITestKit
 
@@ -64,49 +64,54 @@
 
     private var take: PromoTake!
 
-    func testRecordPreview() async throws {
+    @Test
+    func recordPreview() async throws {
       take = try PromoTake(app: XCUIApplication(), tapLanding: Self.tapLanding)
-      launch(seed: [.favorites])
+      try await launch(seed: [.favorites])
 
       var pad = try await openPad(Self.simpleCharacter)
       try take.startRolling()
 
-      try take.scene("practice") {
-        take.hold(Self.openingHold)
-        write(
+      try await take.scene("practice") {
+        await take.hold(Self.openingHold)
+        await write(
           StrokePracticePage.Stroke.clumsySan,
           on: pad,
           taking: Self.clumsyStroke,
           settle: Self.clumsySettle
         )
-        pad.expectStrokes(graded: [.correct, .wrong, .correct])
-        try take.holdOnScreenshot(Self.clumsySettle)
+        try await pad.expectStrokes(graded: [.correct, .wrong, .correct])
+        try await take.holdOnScreenshot(Self.clumsySettle)
       }
 
-      try openReview()
-      take.scene("drill") {
-        judge(with: [el(AccessibilityID.quizNeedsReviewButton), QuizPage(test: self).correctButton])
+      try await openReview()
+      await take.scene("drill") {
+        await judge(with: [
+          el(AccessibilityID.quizNeedsReviewButton), QuizPage(test: self).correctButton
+        ])
       }
 
-      await QuizPage(test: self).close()
-      goToDictionary()
-      take.scene("lookup") { lookUpComplexCharacter() }
+      try await QuizPage(test: self).close()
+      await goToDictionary()
+      try await take.scene("lookup") { try await lookUpComplexCharacter() }
 
-      try openReview()
-      take.scene("right") {
-        judge(with: Array(repeating: QuizPage(test: self).correctButton, count: Self.cardsJudged))
+      try await openReview()
+      await take.scene("right") {
+        await judge(
+          with: Array(repeating: QuizPage(test: self).correctButton, count: Self.cardsJudged)
+        )
       }
 
       pad = try await openPad(Self.complexCharacter)
-      try take.scene("sticks") {
-        write(
+      try await take.scene("sticks") {
+        await write(
           StrokePracticePage.Stroke.qi,
           on: pad,
           taking: Self.adeptStroke,
           settle: Self.adeptSettle
         )
-        pad.expectCorrectStrokes(StrokePracticePage.Stroke.qi.count)
-        try take.holdOnScreenshot(Self.closingHold)
+        try await pad.expectCorrectStrokes(StrokePracticePage.Stroke.qi.count)
+        try await take.holdOnScreenshot(Self.closingHold)
       }
 
       try take.finish()
@@ -117,14 +122,14 @@
     /// Opens the blank practice pad for the word at `link`.
     private func openPad(_ link: String) async throws -> StrokePracticePage {
       try follow(link: link)
-      WordEntryPage(test: self).expectVisible()
-      return await StrokePracticePage.open(fromEntryIn: self)
+      try await WordEntryPage(test: self).expectVisible()
+      return try await StrokePracticePage.open(fromEntryIn: self)
     }
 
     /// A review of the favorites, dealt onto its first card.
-    private func openReview() throws {
+    private func openReview() async throws {
       try follow(link: "zili://review")
-      expect(AccessibilityID.quizProgress, "The review deals the favorites.")
+      try await expect(AccessibilityID.quizProgress, "The review deals the favorites.")
     }
 
     // MARK: - On camera
@@ -135,9 +140,9 @@
       on pad: StrokePracticePage,
       taking duration: TimeInterval,
       settle: TimeInterval
-    ) {
+    ) async {
       for stroke in strokes {
-        take.drag(
+        await take.drag(
           pad.canvas,
           from: stroke.start,
           to: stroke.end,
@@ -149,26 +154,26 @@
     }
 
     /// Turns over each flashcard in turn and judges it with its verdict.
-    private func judge(with verdicts: [XCUIElement]) {
+    private func judge(with verdicts: [XCUIElement]) async {
       let card = app.windows.firstMatch.coordinate(withNormalizedOffset: Self.flashcardCenter)
       for verdict in verdicts {
-        turnOver(card)
-        take.tap(verdict, settle: Self.judgeSettle)
+        await turnOver(card)
+        await take.tap(verdict, settle: Self.judgeSettle)
       }
     }
 
     /// Taps the flashcard at `card` and shows its back.
-    private func turnOver(_ card: XCUICoordinate) {
-      take.keepTail(settle: Self.flipSettle) {
+    private func turnOver(_ card: XCUICoordinate) async {
+      await take.keepTail(settle: Self.flipSettle) {
         card.tap()
         take.noteTap(at: card.screenPoint)
-        Thread.sleep(forTimeInterval: Self.flipSettle)
+        try? await Task.sleep(for: .seconds(Self.flipSettle))
       }
     }
 
     /// Searches for the complex character by its reading, opens its entry and reads down its senses.
-    private func lookUpComplexCharacter() {
-      take.type(
+    private func lookUpComplexCharacter() async throws {
+      await take.type(
         Self.complexCharacterReading,
         into: searchField,
         cadence: Self.cadence,
@@ -178,12 +183,14 @@
         .matching(identifier: AccessibilityID.dictionaryResultRow)
         .matching(NSPredicate(format: "label BEGINSWITH %@", Self.complexCharacterGlyph))
         .firstMatch
-      XCTAssertTrue(row.wait(), "\(Self.complexCharacterGlyph) among the results.")
-      Thread.sleep(forTimeInterval: Self.resultsSettle)
-      take.tap(row, settle: Self.entrySettle)
+      let rowFound = await row.wait()
+      try #require(rowFound, Comment(rawValue: "\(Self.complexCharacterGlyph) among the results."))
+      try await Task.sleep(for: .seconds(Self.resultsSettle))
+      await take.tap(row, settle: Self.entrySettle)
       let entry = el(AccessibilityID.wordEntry)
-      XCTAssertTrue(entry.wait(), "\(Self.complexCharacterGlyph)’s entry.")
-      take.scroll(entry, by: Self.entryScroll, rest: Self.scrollRest)
+      let entryFound = await entry.wait()
+      try #require(entryFound, Comment(rawValue: "\(Self.complexCharacterGlyph)’s entry."))
+      await take.scroll(entry, by: Self.entryScroll, rest: Self.scrollRest)
     }
   }
 
@@ -197,5 +204,3 @@
     ]
   }
 #endif
-
-// swiftlint:enable prefer_nimble

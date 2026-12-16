@@ -3,38 +3,48 @@
 //  ZiliUITests
 //
 
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Reading sentences aloud, end to end. A test has no voice, so each launch scripts what the app
 /// hears in place of the microphone: practice hears each sentence said back right, through to the
 /// end of the deck; a quiz hears each misread, with what was heard shown, through to the results.
 final class SpeakingSentencesUITests: ZiliUITestCase {
-  func testPracticeSaysEachSentenceBackToTheEnd() async throws {
-    launch(speech: .echo)
-    await openSpeakingSentencesPracticeConfiguration()
-    await startQuiz()
+  @Test
+  func `Practice says each sentence back to the end`() async throws {
+    try await launch(speech: .echo)
+    try await openSpeakingSentencesPracticeConfiguration()
+    try await startQuiz()
 
-    readEverySentence(
+    try await readEverySentence(
       gradedAs: AccessibilityID.verdictCorrect,
       until: AccessibilityID.practiceFinished
     )
 
-    expect(AccessibilityID.practiceFinished, "Saying every sentence back runs the deck out.")
+    try await expect(
+      AccessibilityID.practiceFinished,
+      "Saying every sentence back runs the deck out."
+    )
   }
 
-  func testQuizGradesMisreadSentencesToResults() async throws {
-    launch(speech: .mishear)
-    await openSpeakingSentencesQuizConfiguration()
-    await startQuiz()
+  @Test
+  func `Quiz grades misread sentences to results`() async throws {
+    try await launch(speech: .mishear)
+    try await openSpeakingSentencesQuizConfiguration()
+    try await startQuiz()
 
-    expect(AccessibilityID.speakingHeard, "What was heard instead of the sentence is shown.")
-    readEverySentence(
+    try await expect(
+      AccessibilityID.speakingHeard,
+      "What was heard instead of the sentence is shown."
+    )
+    try await readEverySentence(
       gradedAs: AccessibilityID.verdictNeedsReview,
       until: AccessibilityID.quizResults
     )
 
-    expect(
+    try await expect(
       AccessibilityID.quizResults,
       "Misreading every sentence runs the deck out to its results."
     )
@@ -42,14 +52,14 @@ final class SpeakingSentencesUITests: ZiliUITestCase {
 
   /// Lets each sentence be heard as it appears, checking it earns the verdict `verdictID`, and moves
   /// on until `endID` shows.
-  private func readEverySentence(gradedAs verdictID: String, until endID: String) {
+  private func readEverySentence(gradedAs verdictID: String, until endID: String) async throws {
     let next = el(AccessibilityID.quizNextButton)
     for _ in 0..<60 {
       if el(endID).exists { break }
-      guard next.wait() else { break }
+      guard await next.wait() else { break }
 
-      expect(verdictID, "The sentence is graded as expected.")
-      tapNext()
+      try await expect(verdictID, "The sentence is graded as expected.")
+      await tapNext()
     }
   }
 }

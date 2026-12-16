@@ -3,8 +3,8 @@
 //  ZiliUITests
 //
 
-import XCTest
-import XCUITestKit
+import Foundation
+import XCUIAutomation
 
 /// The stroke practice pad, reached from a word entry's Practice link. Draws strokes onto the pad
 /// the way a finger would, and toggles the hint shadow.
@@ -22,8 +22,8 @@ struct StrokePracticePage: Page {
 
   /// Opens the practice pad from the word entry on screen.
   @discardableResult
-  static func open(fromEntryIn test: ZiliUITestCase) async -> Self {
-    await test.tap(
+  static func open(fromEntryIn test: ZiliUITestCase) async throws -> Self {
+    try await test.tap(
       AccessibilityID.wordPracticeLink,
       until: AccessibilityID.strokeTestCanvas,
       "The word's practice pad."
@@ -45,21 +45,19 @@ struct StrokePracticePage: Page {
   }
 
   /// Shows the finished glyph's shadow under the strokes drawn so far.
-  func showHint() async {
-    await test.tap(AccessibilityID.strokeTestHint, "The hint toggle.")
+  func showHint() async throws {
+    try await test.tap(AccessibilityID.strokeTestHint, "The hint toggle.")
   }
 
   /// Waits for the pad to report `count` strokes, every one of them correct.
-  @discardableResult
-  func expectCorrectStrokes(_ count: Int) -> Bool {
-    expectStrokes(graded: Array(repeating: .correct, count: count))
+  func expectCorrectStrokes(_ count: Int) async throws {
+    try await expectStrokes(graded: Array(repeating: .correct, count: count))
   }
 
   /// Waits for the pad to report the strokes drawn so far, graded `verdicts` in order.
-  @discardableResult
-  func expectStrokes(graded verdicts: [Verdict]) -> Bool {
+  func expectStrokes(graded verdicts: [Verdict]) async throws {
     let phrases = verdicts.enumerated().map { "Stroke \($0.offset + 1) \($0.element.rawValue)" }
-    return test.expectText(
+    try await test.expectText(
       of: canvas,
       beginningWith: ListFormatter.localizedString(byJoining: phrases),
       "The pad graded the strokes drawn \(verdicts.map(\.rawValue))."

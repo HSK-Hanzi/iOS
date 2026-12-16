@@ -3,28 +3,27 @@
 //  ZiliUITests
 //
 
-// The UI test target links XCTest, not Swift Testing, so XCTest's own assertions are all that's
-// available here.
-// swiftlint:disable prefer_nimble
-
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// The favorites set in Reading Characters: seeded favorites show as word cells, a cell can be
 /// swiped away one at a time, Clear All empties the set through its confirm-first dialog, and an
 /// unseeded run lands straight on the empty state.
 final class FavoritesUITests: ZiliUITestCase {
-  func testSeededFavoritesAppearThenClear() async throws {
-    launch(seed: [.favorites])
-    await goToPracticeCharacters()
+  @Test
+  func `Seeded favorites appear then clear`() async throws {
+    try await launch(seed: [.favorites])
+    try await goToPracticeCharacters()
 
-    await tap(AccessibilityID.characterSetFavorites, "The Favorites set.")
-    expect(AccessibilityID.characterWordCell, "The seeded favorites show as word cells.")
+    try await tap(AccessibilityID.characterSetFavorites, "The Favorites set.")
+    try await expect(AccessibilityID.characterWordCell, "The seeded favorites show as word cells.")
 
-    await tap(AccessibilityID.characterSetClearAll, "Clear All raises the confirm dialog.")
-    confirmClearAll()
+    try await tap(AccessibilityID.characterSetClearAll, "Clear All raises the confirm dialog.")
+    try await confirmClearAll()
 
-    expect(AccessibilityID.characterSetEmptyState, "Clearing empties the favorites set.")
+    try await expect(AccessibilityID.characterSetEmptyState, "Clearing empties the favorites set.")
   }
 
   /// A word cell is not a list row, so its swipe action hangs off `swipeActionsContainer()`. That
@@ -35,42 +34,47 @@ final class FavoritesUITests: ZiliUITestCase {
   /// scroll-wheel event. Both leave the cell unmoved with no action in the accessibility tree, so
   /// the macOS side of this is a manual check rather than a silently passing test.
   #if !os(macOS)
-    func testSwipingAWordCellUnstarsIt() async throws {
-      launch(seed: [.favorites])
-      await goToPracticeCharacters()
+    @Test
+    func `Swiping a word cell unstars it`() async throws {
+      try await launch(seed: [.favorites])
+      try await goToPracticeCharacters()
 
-      await tap(AccessibilityID.characterSetFavorites, "The Favorites set.")
+      try await tap(AccessibilityID.characterSetFavorites, "The Favorites set.")
       let cells = app.descendants(matching: .any)
         .matching(identifier: AccessibilityID.characterWordCell)
-      XCTAssertTrue(cells.firstMatch.wait(), "The seeded favorites show as word cells.")
+      let shown = await cells.firstMatch.wait()
+      try #require(shown, "The seeded favorites show as word cells.")
       let seededCount = cells.count
 
       swipeToReveal(cells.firstMatch)
       let unstar = el(AccessibilityID.characterWordUnstar)
-      XCTAssertTrue(unstar.wait(), "Swiping a word cell reveals Unfavorite.")
+      let revealed = await unstar.wait()
+      try #require(revealed, "Swiping a word cell reveals Unfavorite.")
       unstar.forceTap()
 
-      XCTAssertTrue(
-        cells.firstMatch.wait(),
+      let remaining = await cells.firstMatch.wait()
+      try #require(
+        remaining,
         "The rest of the favorites stay — this unstars one word, not the set."
       )
-      XCTAssertEqual(cells.count, seededCount - 1, "The swiped word is gone.")
+      #expect(cells.count == seededCount - 1, "The swiped word is gone.")
     }
   #endif
 
-  func testFavoritesAreEmptyWithoutSeed() async throws {
-    launch()
-    await goToPracticeCharacters()
+  @Test
+  func `Favorites are empty without seed`() async throws {
+    try await launch()
+    try await goToPracticeCharacters()
 
-    await tap(AccessibilityID.characterSetFavorites, "The Favorites set.")
+    try await tap(AccessibilityID.characterSetFavorites, "The Favorites set.")
 
-    expect(AccessibilityID.characterSetEmptyState, "An unseeded run has no favorites.")
+    try await expect(AccessibilityID.characterSetEmptyState, "An unseeded run has no favorites.")
   }
 
   /// Taps the "Clear All" button inside the confirmation dialog. The dialog's confirm button carries
   /// no identifier and shares its "Clear All" label with the toolbar button that raised it, so it's
   /// resolved by label while excluding that toolbar button by its identifier.
-  private func confirmClearAll() {
+  private func confirmClearAll() async throws {
     let confirm = app.buttons
       .matching(
         NSPredicate(
@@ -80,9 +84,8 @@ final class FavoritesUITests: ZiliUITestCase {
         )
       )
       .firstMatch
-    XCTAssertTrue(confirm.wait(), "The Clear All confirmation button.")
+    let found = await confirm.wait()
+    try #require(found, "The Clear All confirmation button.")
     confirm.forceTap()
   }
 }
-
-// swiftlint:enable prefer_nimble

@@ -3,38 +3,37 @@
 //  ZiliUITests
 //
 
-// The UI test target links XCTest, not Swift Testing, so XCTest's own assertions are all that's
-// available here.
-// swiftlint:disable prefer_nimble
-
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Following the links the widgets and the Start Review control open the app with, from a launch
 /// that is sitting somewhere else entirely.
 final class LinkUITests: ZiliUITestCase {
-  func testWordLinkOpensItsEntry() throws {
-    launch()
+  @Test
+  func `Word link opens its entry`() async throws {
+    try await launch()
     try follow(link: "zili://word/%E5%A5%BD")
 
-    WordEntryPage(test: self).expectVisible()
+    try await WordEntryPage(test: self).expectVisible()
   }
 
-  func testReviewLinkDealsTheFavorites() throws {
-    launch(seed: [.favorites])
+  @Test
+  func `Review link deals the favorites`() async throws {
+    try await launch(seed: [.favorites])
     try follow(link: "zili://review")
 
     // Three seeded favorites, where the form's own default would deal twenty HSK words.
-    QuizPage(test: self).expectProgress(card: 1, of: 3, "The review deals the favorites.")
+    try await QuizPage(test: self).expectProgress(card: 1, of: 3, "The review deals the favorites.")
   }
 
-  func testReviewLinkWithNothingStarredStopsAtTheForm() throws {
-    launch()
+  @Test
+  func `Review link with nothing starred stops at the form`() async throws {
+    try await launch()
     try follow(link: "zili://review")
 
-    expect(AccessibilityID.quizStartButton, "The form, with nothing to deal.")
-    XCTAssertFalse(el(AccessibilityID.quizProgress).exists, "No quiz was dealt.")
+    try await expect(AccessibilityID.quizStartButton, "The form, with nothing to deal.")
+    #expect(!el(AccessibilityID.quizProgress).exists, "No quiz was dealt.")
   }
 }
-
-// swiftlint:enable prefer_nimble

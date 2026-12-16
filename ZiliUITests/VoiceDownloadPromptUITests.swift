@@ -3,11 +3,9 @@
 //  ZiliUITests
 //
 
-// The UI test target links XCTest, not Swift Testing, so XCTest's own assertions are all that's
-// available here.
-// swiftlint:disable prefer_nimble
-
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// The launch prompt to download a better Mandarin voice: declining keeps it away for good,
@@ -23,53 +21,49 @@ final class VoiceDownloadPromptUITests: ZiliUITestCase {
 
   private var settings: XCUIApplication { XCUIApplication(bundleIdentifier: Self.settingsBundleID) }
 
-  override func tearDownWithError() throws {
-    settings.terminate()
-    try super.tearDownWithError()
+  @Test
+  func `Declining keeps the prompt away`() async throws {
+    try await launch(voicePrompt: .fresh)
+    try await voicePrompt.expectPrompt()
+    try await voicePrompt.decline()
+
+    try await launch(voicePrompt: .remembered)
+    try await voicePrompt.expectNoPrompt("A declined prompt doesn't return on the next launch.")
   }
 
-  func testDecliningKeepsThePromptAway() async throws {
-    launch(voicePrompt: .fresh)
-    voicePrompt.expectPrompt()
-    await voicePrompt.decline()
+  @Test
+  func `Postponing brings the prompt back next launch`() async throws {
+    try await launch(voicePrompt: .fresh)
+    try await voicePrompt.expectPrompt()
+    try await voicePrompt.postpone()
 
-    launch(voicePrompt: .remembered)
-    voicePrompt.expectNoPrompt("A declined prompt doesn't return on the next launch.")
+    try await launch(voicePrompt: .remembered)
+    try await voicePrompt.expectPrompt("A postponed prompt returns on the next launch.")
   }
 
-  func testPostponingBringsThePromptBackNextLaunch() async throws {
-    launch(voicePrompt: .fresh)
-    voicePrompt.expectPrompt()
-    await voicePrompt.postpone()
-
-    launch(voicePrompt: .remembered)
-    voicePrompt.expectPrompt("A postponed prompt returns on the next launch.")
-  }
-
-  func testAcceptingLeadsToTheGuideAndSettings() async throws {
-    launch(voicePrompt: .fresh)
-    await voicePrompt.accept()
+  @Test
+  func `Accepting leads to the guide and settings`() async throws {
+    try await launch(voicePrompt: .fresh)
+    try await voicePrompt.accept()
 
     #if os(macOS)
       // Settings opens straight away, with the guide in a window beside it.
-      XCTAssertTrue(
-        settings.wait(for: .runningForeground, timeout: ScaledTimeouts.element),
-        "System Settings opens at Read & Speak."
-      )
-      voicePrompt.expectGuide("The guide opens in its own window beside Settings.")
+      let opened = await settings.waitFor(isForeground)
+      try #require(opened, "System Settings opens at Read & Speak.")
+      try await voicePrompt.expectGuide("The guide opens in its own window beside Settings.")
     #else
       // Settings would cover the app, so the guide comes first, and opens Settings itself.
-      voicePrompt.expectGuide("The guide sheet opens before Settings.")
-      XCTAssertNotEqual(settings.state, .runningForeground, "Settings waits for the guide.")
-      await voicePrompt.openSettingsFromGuide()
-      XCTAssertTrue(
-        settings.wait(for: .runningForeground, timeout: ScaledTimeouts.element),
-        "The guide opens Settings."
-      )
+      try await voicePrompt.expectGuide("The guide sheet opens before Settings.")
+      try #require(settings.state != .runningForeground, "Settings waits for the guide.")
+      try await voicePrompt.openSettingsFromGuide()
+      let opened = await settings.waitFor(isForeground)
+      try #require(opened, "The guide opens Settings.")
       app.activate()
-      voicePrompt.expectGuide("The guide is still there on returning from Settings.")
+      try await voicePrompt.expectGuide("The guide is still there on returning from Settings.")
     #endif
   }
-}
 
-// swiftlint:enable prefer_nimble
+  isolated deinit {
+    settings.terminate()
+  }
+}

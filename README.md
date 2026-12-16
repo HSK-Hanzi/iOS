@@ -42,8 +42,9 @@ The Xcode project defines three targets:
 
 - **Zili** — the application, buildable and runnable on iOS, macOS, and visionOS.
 - **ZiliTests** — the unit test suite.
-- **ZiliUITests** — the end-to-end UI test suite, built on
-  [XCUITestKit](https://github.com/RISCfuture/XCUITestKit).
+- **ZiliUITests** — the end-to-end UI test suite, written with Swift Testing and
+  built on [XCUITestKit](https://github.com/RISCfuture/XCUITestKit). It needs
+  Xcode 27.3 or later.
 
 ### Data submodules
 
@@ -70,8 +71,9 @@ runtime rather than parsing large plists into memory.
 the listing's media from `promo/`, through the **Promo** test plan: run
 `pnpm install` there once, then `fastlane screenshots`,
 `fastlane mac_screenshots`, `fastlane preview` or `fastlane creative_assets`.
-They build with the selected Xcode, which must be 27.1 or later for the iPhone
-Duo simulator. `promo/storyboard.json` and `promo/brand.css` set how they look.
+They build with the selected Xcode, which must be 27.3 or later: the capture
+tests are Swift Testing UI tests, and the iPhone Duo simulator needs 27.1.
+`promo/storyboard.json` and `promo/brand.css` set how they look.
 
 ### Crash reporting
 

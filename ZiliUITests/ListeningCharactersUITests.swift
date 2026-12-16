@@ -3,49 +3,53 @@
 //  ZiliUITests
 //
 
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Picking words out by ear, end to end. A test can't hear which word was said, so the quiz picks
 /// whichever choice comes first, through to the results; practice keeps picking until a wrong pick
 /// is ruled out and the word is found, through to the end of the deck and round again.
 final class ListeningCharactersUITests: ZiliUITestCase {
-  func testQuizTakesOnePickPerWordToResults() async throws {
-    launch()
-    await openListeningCharactersQuizConfiguration()
-    await startQuiz()
+  @Test
+  func `Quiz takes one pick per word to results`() async throws {
+    try await launch()
+    try await openListeningCharactersQuizConfiguration()
+    try await startQuiz()
 
     for _ in 0..<60 {
       if el(AccessibilityID.quizResults).exists { break }
-      guard firstOpenChoice().wait() else { break }
+      guard await firstOpenChoice().wait() else { break }
 
       firstOpenChoice().forceTap()
-      expect(AccessibilityID.quizNextButton, "One pick answers the word.")
-      tapNext()
+      try await expect(AccessibilityID.quizNextButton, "One pick answers the word.")
+      await tapNext()
     }
 
-    expect(
+    try await expect(
       AccessibilityID.quizResults,
       "Picking a choice per word runs the deck out to its results."
     )
   }
 
-  func testPracticePicksUntilTheWordIsFoundAndRoundsAgain() async throws {
-    launch()
-    await openListeningCharactersPracticeConfiguration()
-    await startQuiz()
+  @Test
+  func `Practice picks until the word is found and rounds again`() async throws {
+    try await launch()
+    try await openListeningCharactersPracticeConfiguration()
+    try await startQuiz()
 
     for _ in 0..<60 {
       if el(AccessibilityID.practiceFinished).exists { break }
-      guard firstOpenChoice().wait() else { break }
+      guard await firstOpenChoice().wait() else { break }
 
-      pickUntilFound()
-      tapNext()
+      try await pickUntilFound()
+      await tapNext()
     }
 
-    expect(AccessibilityID.practiceFinished, "Finding every word runs the deck out.")
-    await tap(AccessibilityID.practiceAgain, "Practice the deck again.")
-    expect(AccessibilityID.listeningChoice, "Practice Again starts the deck over.")
+    try await expect(AccessibilityID.practiceFinished, "Finding every word runs the deck out.")
+    try await tap(AccessibilityID.practiceAgain, "Practice the deck again.")
+    try await expect(AccessibilityID.listeningChoice, "Practice Again starts the deck over.")
   }
 
   /// The choices still open to pick.
@@ -62,28 +66,34 @@ final class ListeningCharactersUITests: ZiliUITestCase {
 
   /// Picks open choices one at a time until the word is found and the card turns over — at most
   /// once per choice, since practice rules each wrong pick out.
-  private func pickUntilFound() {
+  private func pickUntilFound() async throws {
     let next = el(AccessibilityID.quizNextButton)
-    let slotWidth = settledWidth(of: firstOpenChoice())
+    let slotWidth = await settledWidth(of: firstOpenChoice())
     for _ in 0..<4 where !next.exists {
       let openBefore = openChoices().count
-      pick(firstOpenChoice(), slotWidth: slotWidth)
-      if !next.exists, !ruledOutOne(of: openBefore) { _ = next.wait(timeout: 2) }
+      await pick(firstOpenChoice(), slotWidth: slotWidth)
+      if !next.exists, !ruledOutOne(of: openBefore) { await next.wait(timeout: 2) }
     }
-    expect(AccessibilityID.quizNextButton, "Ruling out wrong picks leaves the word to find.")
+    try await expect(
+      AccessibilityID.quizNextButton,
+      "Ruling out wrong picks leaves the word to find."
+    )
   }
 
   /// The width of `choice` once the card has come to rest, which every choice's slot shares.
-  private func settledWidth(of choice: XCUIElement) -> CGFloat {
-    choice.waitUntilFrameStable()
+  private func settledWidth(of choice: XCUIElement) async -> CGFloat {
+    await choice.waitUntilFrameStable()
     return choice.frame.width
   }
 
   /// Taps `choice` once it is a single slot wide. For a while after the choice beside it is ruled
   /// out, a choice reports a frame spanning both slots, and a tap at the middle of that lands in the
   /// gap between them.
-  private func pick(_ choice: XCUIElement, slotWidth: CGFloat) {
-    _ = choice.wait(for: \.frame.width, toEqual: slotWidth, timeout: ScaledTimeouts.short)
+  private func pick(_ choice: XCUIElement, slotWidth: CGFloat) async {
+    _ = await choice.waitFor(
+      NSPredicate { element, _ in (element as? XCUIElement)?.frame.width == slotWidth },
+      timeout: ScaledTimeouts.short
+    )
     choice.forceTap()
   }
 

@@ -3,11 +3,9 @@
 //  ZiliUITests
 //
 
-// This page asserts by hand that a word's examples appear, so it asserts with XCTest directly; the
-// project has no Nimble dependency.
-// swiftlint:disable prefer_nimble
-
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// A word's full entry, reached from a dictionary result or a practice word cell. Exposes the
@@ -32,40 +30,50 @@ struct WordEntryPage: Page {
 
   /// Asserts the entry is showing.
   @discardableResult
-  func expectVisible() -> XCUIElement {
-    test.expect(AccessibilityID.wordEntry, "The word's entry.")
+  func expectVisible() async throws -> XCUIElement {
+    try await test.expect(AccessibilityID.wordEntry, "The word's entry.")
   }
 
   /// Toggles the word's favorite state.
-  func toggleFavorite() async {
-    await test.tap(AccessibilityID.wordFavoriteToggle, "The favorite toggle.")
+  func toggleFavorite() async throws {
+    try await test.tap(AccessibilityID.wordFavoriteToggle, "The favorite toggle.")
   }
 
   /// Scrolls down to the word's example sentences, opens the first, and waits for its detail.
   ///
-  /// visionOS swipes the entry itself: it refuses a gesture addressed to the app as a whole, as
-  /// there is no one scene to deliver it to, so XCUITestKit's app-wide scrolling cannot run there.
+  /// iOS brings the example into view with XCUITestKit's `makeVisible(element:)`, which drags the
+  /// entry and asks whether the example is hittable. macOS scroll views move by scroll-wheel events
+  /// rather than drags, and visionOS cannot answer hittability for an element mid-scroll, so both
+  /// scroll the entry by hand and read frames until the example is in view.
   @discardableResult
-  func openFirstExample() async -> XCUIElement {
+  func openFirstExample() async throws -> XCUIElement {
     let example = test.app.descendants(matching: .any)
       .matching(identifier: AccessibilityID.sentenceRow).firstMatch
-    XCTAssertTrue(example.wait(), "The word's example sentences.")
+    let found = await example.wait()
+    try #require(found, "The word's example sentences.")
+    let entry = test.app.scrollViews
+      .containing(.any, identifier: AccessibilityID.sentenceRow).firstMatch
     #if os(iOS)
-      test.app.scrollToElement(example)
+      await entry.makeVisible(element: example)
     #else
-      let entry = test.app.scrollViews
-        .containing(.any, identifier: AccessibilityID.sentenceRow).firstMatch
-      for _ in 0..<Self.scrollLimit where !example.isHittable {
+      for _ in 0..<Self.scrollLimit where !isInView(example, of: entry) {
         #if os(macOS)
           entry.scroll(byDeltaX: 0, deltaY: -Self.scrollStep)
         #else
           entry.swipeUp()
         #endif
+        await example.waitUntilFrameStable()
       }
     #endif
     await test.tapWhenSettled(example)
-    return test.expect(AccessibilityID.sentenceDetail, "The example's detail.")
+    return try await test.expect(AccessibilityID.sentenceDetail, "The example's detail.")
   }
-}
 
-// swiftlint:enable prefer_nimble
+  #if !os(iOS)
+    /// Whether the middle of `example` lies within `scrollView`. Reads frames rather than asking for
+    /// hittability, which an element mid-scroll cannot answer.
+    private func isInView(_ example: XCUIElement, of scrollView: XCUIElement) -> Bool {
+      scrollView.frame.contains(CGPoint(x: example.frame.midX, y: example.frame.midY))
+    }
+  #endif
+}

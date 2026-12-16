@@ -3,43 +3,35 @@
 //  ZiliUITests
 //
 
-import XCTest
+import Testing
+import XCUIAutomation
 
-/// VoiceOver, switched on for the length of one test and guaranteed off afterwards.
+/// VoiceOver, switched on for the length of one walk and guaranteed off afterwards.
 ///
-/// The service speaks through the host the moment it is enabled, and would keep speaking if a test
-/// failed between enabling and disabling it. Registering the shutdown with the test case's own
-/// teardown means no test can strand it, however it ends.
+/// The service speaks through the host the moment it is enabled, and would keep speaking if a walk
+/// ended early. Switching it off in a `defer` registered before it is switched on means no walk can
+/// strand it, however it ends — even an `enable()` that throws after the service came up. A
+/// `disable()` that fails is recorded, since every later test would otherwise run under VoiceOver.
 ///
 /// What it exposes is the utterance for each element in turn, which is enough to assert navigation
 /// order and what is said. It cannot expose which *voice* said it — ``XCUIVoiceOverService/Output``
 /// carries `utterance` and nothing else — so "the Hanzi is read in a Chinese voice" is not
 /// assertable here and stays a manual check.
-@MainActor
-struct VoiceOverSession {
-  private let service: XCUIVoiceOverService
-
-  /// Switches VoiceOver on, and registers switching it off with `test`.
-  init(_ test: XCTestCase) throws {
-    service = XCUIDevice.shared.voiceOverService
+enum VoiceOverSession {
+  /// Switches VoiceOver on, moves it forward `stops` times from wherever it lands, switches it off,
+  /// and returns what it said at each stop.
+  static func walk(stops: Int) throws -> [String] {
+    let service = XCUIDevice.shared.voiceOverService
+    defer { switchOff(service) }
     try service.enable()
-    test.addTeardownBlock {
-      await MainActor.run { try? XCUIDevice.shared.voiceOverService.disable() }
+    return try (0..<stops).map { _ in try service.moveForward().utterance }
+  }
+
+  private static func switchOff(_ service: XCUIVoiceOverService) {
+    do {
+      try service.disable()
+    } catch {
+      Issue.record(error, "VoiceOver is switched off after the walk.")
     }
-  }
-
-  /// What VoiceOver says for the element it is on now.
-  func currentUtterance() throws -> String {
-    try service.currentSpeech().utterance
-  }
-
-  /// Moves to the next element and returns what VoiceOver says for it.
-  func moveForward() throws -> String {
-    try service.moveForward().utterance
-  }
-
-  /// The utterances for the next `stops` elements, in the order VoiceOver reaches them.
-  func walk(stops: Int) throws -> [String] {
-    try (0..<stops).map { _ in try moveForward() }
   }
 }

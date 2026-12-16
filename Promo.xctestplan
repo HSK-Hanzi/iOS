@@ -19,9 +19,9 @@
   "testTargets" : [
     {
       "selectedTests" : [
-        "MacStoreScreenshots",
-        "PreviewRecording",
-        "StoreScreenshots"
+        "MacStoreScreenshots/captureStills()",
+        "PreviewRecording/recordPreview()",
+        "StoreScreenshots/captureStills()"
       ],
       "target" : {
         "containerPath" : "container:Zili.xcodeproj",

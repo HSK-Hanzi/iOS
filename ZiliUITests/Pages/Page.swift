@@ -3,8 +3,7 @@
 //  ZiliUITests
 //
 
-import XCTest
-import XCUITestKit
+import XCUIAutomation
 
 /// A Page Object: a thin, screen-scoped facade over ``ZiliUITestCase``'s portable verbs. Each
 /// conforming type names the elements and actions of one screen, so a flow reads in the app's

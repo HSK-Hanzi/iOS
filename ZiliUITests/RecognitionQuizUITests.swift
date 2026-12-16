@@ -3,7 +3,9 @@
 //  ZiliUITests
 //
 
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Driving the recognition (flashcard) quiz end to end: dealing a deck and judging every card
@@ -14,21 +16,22 @@ import XCUITestKit
 /// `QuizEmptyDeckView` is unreachable through the recognition setup. `QuizEmptyDeckViewTests`-style
 /// coverage would need a seam the UI doesn't offer, so the empty case is left to the view's preview.
 final class RecognitionQuizUITests: ZiliUITestCase {
-  func testRunQuizToResults() async throws {
-    launch()
-    let quiz = await QuizPage.openRecognition(self)
-    await quiz.start()
-    let deckSize = try XCTUnwrap(quiz.deckSize, "The progress pill counts the deck.")
+  @Test
+  func `Run quiz to results`() async throws {
+    try await launch()
+    let quiz = try await QuizPage.openRecognition(self)
+    try await quiz.start()
+    let deckSize = try #require(quiz.deckSize, "The progress pill counts the deck.")
 
     // Each card is judged only once it has been dealt: a judged card is thrown off before the next
     // takes its place, and a press that lands mid-throw is ignored rather than queued.
     for card in 1..<deckSize {
       quiz.judgeCorrect()
-      quiz.expectProgress(card: card + 1, of: deckSize, "Judging a card deals the next.")
+      try await quiz.expectProgress(card: card + 1, of: deckSize, "Judging a card deals the next.")
     }
     quiz.judgeCorrect()
 
-    quiz.expectResults()
+    try await quiz.expectResults()
   }
 
   #if os(macOS)
@@ -42,21 +45,25 @@ final class RecognitionQuizUITests: ZiliUITestCase {
     /// one, so only the results seal's tallies tell the arrows apart. What is checked is that every
     /// key reaches the quiz — Space consumed, so a card judged after a flip advances one place and
     /// not two, and each arrow judging exactly one card.
-    func testJudgeDeckByKeyboard() async throws {
-      launch()
-      let quiz = await QuizPage.openRecognition(self)
-      await quiz.start()
-      quiz.expectProgress(card: 1, "The quiz deals its first card.")
+    @Test
+    func `Judge deck by keyboard`() async throws {
+      try await launch()
+      let quiz = try await QuizPage.openRecognition(self)
+      try await quiz.start()
+      try await quiz.expectProgress(card: 1, "The quiz deals its first card.")
 
       quiz.flipByKeyboard()
       quiz.judgeByKeyboard(.rightArrow)
-      quiz.expectProgress(card: 2, "Correct advances one card, and the flip before it was inert.")
+      try await quiz.expectProgress(
+        card: 2,
+        "Correct advances one card, and the flip before it was inert."
+      )
 
       quiz.judgeByKeyboard(.leftArrow)
-      quiz.expectProgress(card: 3, "Needs-review advances.")
+      try await quiz.expectProgress(card: 3, "Needs-review advances.")
 
       quiz.judgeByKeyboard(.upArrow)
-      quiz.expectProgress(card: 4, "Skip advances.")
+      try await quiz.expectProgress(card: 4, "Skip advances.")
     }
   #endif
 }

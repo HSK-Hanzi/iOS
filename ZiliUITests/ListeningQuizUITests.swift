@@ -3,7 +3,9 @@
 //  ZiliUITests
 //
 
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Hearing sentences and typing them back, end to end: hear a sentence, type an answer, and have it
@@ -11,10 +13,11 @@ import XCUITestKit
 /// latin "x", exercising the wrong-answer grading path — in a quiz from the first prompt all the way
 /// to the results seal, and in practice back to the prompt to try again.
 final class ListeningQuizUITests: ZiliUITestCase {
-  func testWrongAnswersAreGradedToResults() async throws {
-    launch()
-    await openListeningQuizConfiguration()
-    await startQuiz()
+  @Test
+  func `Wrong answers are graded to results`() async throws {
+    try await launch()
+    try await openListeningQuizConfiguration()
+    try await startQuiz()
 
     // Each round has two identified moments: the answer field while listening, then a graded reveal
     // whose "Next" button advances. A round is submit → Next; looping that runs the deck out to its
@@ -23,33 +26,37 @@ final class ListeningQuizUITests: ZiliUITestCase {
       if el(AccessibilityID.quizResults).exists { break }
 
       let answerField = el(AccessibilityID.listeningAnswerField)
-      guard answerField.wait() else { break }
+      guard await answerField.wait() else { break }
 
       // The field submits on Return, running the same grading the "Check" button does, and the
       // reveal that replaces it takes the keyboard with it. Tapping "Check" instead would mean
       // dismissing a keyboard this screen gives no way to dismiss: it hides its navigation bar and
       // does not scroll, so the swipe fallback swipes at nothing until its deadline expires.
-      type("x\n", into: answerField)
+      try await type("x\n", into: answerField)
 
       // Grading only swaps in the reveal; its Next button advances the deck.
       let next = el(AccessibilityID.quizNextButton)
-      if next.wait() { next.forceTap() }
+      if await next.wait() { next.forceTap() }
     }
 
-    expect(
+    try await expect(
       AccessibilityID.quizResults,
       "Grading every wrong answer runs the deck out to its results."
     )
   }
 
-  func testPracticeOffersAnotherTryAtASentenceTypedWrong() async throws {
-    launch()
-    await openListeningSentencesPracticeConfiguration()
-    await startQuiz()
+  @Test
+  func `Practice offers another try at a sentence typed wrong`() async throws {
+    try await launch()
+    try await openListeningSentencesPracticeConfiguration()
+    try await startQuiz()
 
-    type("x\n", into: expect(AccessibilityID.listeningAnswerField, "The answer field."))
-    await tap(AccessibilityID.practiceTryAgain, "Try the sentence again.")
+    try await type(
+      "x\n",
+      into: try await expect(AccessibilityID.listeningAnswerField, "The answer field.")
+    )
+    try await tap(AccessibilityID.practiceTryAgain, "Try the sentence again.")
 
-    expect(AccessibilityID.listeningAnswerField, "The sentence is asked for again.")
+    try await expect(AccessibilityID.listeningAnswerField, "The sentence is asked for again.")
   }
 }

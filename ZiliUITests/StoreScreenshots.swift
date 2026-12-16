@@ -4,7 +4,9 @@
 //
 
 #if os(iOS)
-  import XCTest
+  import Foundation
+  import Testing
+  import XCUIAutomation
   import XCUIPromoKit
   import XCUITestKit
 
@@ -14,23 +16,19 @@
     /// The character the creative assets show written and looked up.
     private static let creativeCharacter = "zili://word/%E5%85%B6"
 
-    override func setUpWithError() throws {
-      try super.setUpWithError()
-      try XCTSkipUnless(
-        ProcessInfo.processInfo.environment[PromoStill.directoryVariable] != nil,
-        "Only `promokit stills` captures the App Store stills."
-      )
-    }
-
     override func prepareForLaunch() {
       app.launchArguments += PromoLaunch().arguments
     }
 
     override func capture(_ shot: Shot) async throws {
-      try PromoStill.capture(shot.rawValue, in: self)
+      try PromoStill.capture(shot.rawValue)
     }
 
-    func testCaptureStills() async throws {
+    @Test
+    func captureStills() async throws {
+      guard ProcessInfo.processInfo.environment[PromoStill.directoryVariable] != nil else {
+        try Test.cancel("Only `promokit stills` captures the App Store stills.")
+      }
       try await takeTour()
       try await captureCreativeStills()
     }
@@ -38,13 +36,13 @@
     /// 其's dictionary entry, and 其 written with every stroke graded correct.
     private func captureCreativeStills() async throws {
       try follow(link: Self.creativeCharacter)
-      WordEntryPage(test: self).expectVisible()
-      try PromoStill.capture("entry", in: self)
+      try await WordEntryPage(test: self).expectVisible()
+      try PromoStill.capture("entry")
 
-      let pad = await StrokePracticePage.open(fromEntryIn: self)
+      let pad = try await StrokePracticePage.open(fromEntryIn: self)
       pad.draw(StrokePracticePage.Stroke.qi)
-      pad.expectCorrectStrokes(StrokePracticePage.Stroke.qi.count)
-      try PromoStill.capture("pad", in: self)
+      try await pad.expectCorrectStrokes(StrokePracticePage.Stroke.qi.count)
+      try PromoStill.capture("pad")
     }
   }
 #endif

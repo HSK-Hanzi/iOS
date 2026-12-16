@@ -3,11 +3,9 @@
 //  ZiliUITests
 //
 
-// This page resolves the platform-specific, unidentified reset-dialog confirm by hand, so it
-// asserts with XCTest directly; the project has no Nimble dependency.
-// swiftlint:disable prefer_nimble
-
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Settings: the display pickers (character set, romanization), the "Reset All Missed" control with
@@ -26,43 +24,43 @@ struct SettingsPage: Page {
 
   /// Reaches Settings (its tab on iOS, its window via ⌘, on macOS) and waits for it.
   @discardableResult
-  static func open(_ test: ZiliUITestCase) -> Self {
-    test.goToSettings()
+  static func open(_ test: ZiliUITestCase) async throws -> Self {
+    try await test.goToSettings()
     return Self(test: test)
   }
 
   /// Asserts both display pickers are present.
-  func expectDisplayPickers() {
-    test.expect(AccessibilityID.settingsScriptPicker, "The character-set picker.")
-    test.expect(AccessibilityID.settingsRomanizationPicker, "The romanization picker.")
+  func expectDisplayPickers() async throws {
+    try await test.expect(AccessibilityID.settingsScriptPicker, "The character-set picker.")
+    try await test.expect(AccessibilityID.settingsRomanizationPicker, "The romanization picker.")
   }
 
   /// Taps "Reset All Missed", raising its confirmation dialog.
-  func tapResetMissed() async {
-    await test.tap(AccessibilityID.settingsResetMissed, "Reset All Missed.")
+  func tapResetMissed() async throws {
+    try await test.tap(AccessibilityID.settingsResetMissed, "Reset All Missed.")
   }
 
   /// Confirms the "Reset all missed…" dialog. It surfaces differently per platform: on iOS a
   /// `confirmationDialog` is an action sheet, so its button lives under `app.sheets`; on macOS it
   /// presents inline, where the confirm shares the trigger's "Reset All Missed" label, so the last
   /// match of that label — the newly presented dialog button — is taken.
-  func confirmResetMissed() {
+  func confirmResetMissed() async throws {
     #if os(macOS)
       let confirmations = test.app.buttons.matching(identifier: "Reset All Missed")
-      XCTAssertTrue(confirmations.firstMatch.wait(), "The confirmation dialog's confirm button.")
+      let found = await confirmations.firstMatch.wait()
+      try #require(found, "The confirmation dialog's confirm button.")
       let confirm = confirmations.element(boundBy: confirmations.count - 1)
     #else
       let confirm = test.app.sheets.buttons["Reset All Missed"]
-      XCTAssertTrue(confirm.wait(), "The confirmation dialog's confirm button.")
+      let found = await confirm.wait()
+      try #require(found, "The confirmation dialog's confirm button.")
     #endif
     confirm.forceTap()
   }
 
   /// Opens the About screen. About carries no accessibility identifiers of its own, so this only
   /// taps the link; callers assert on About's rendered content directly.
-  func openAbout() async {
-    await test.tap(AccessibilityID.settingsAbout, "The About link.")
+  func openAbout() async throws {
+    try await test.tap(AccessibilityID.settingsAbout, "The About link.")
   }
 }
-
-// swiftlint:enable prefer_nimble

@@ -3,11 +3,9 @@
 //  ZiliUITests
 //
 
-// The UI test target links XCTest, not Swift Testing, so XCTest's own assertions are all that's
-// available here.
-// swiftlint:disable prefer_nimble
-
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 import XCUITestKit
 
 /// Reaching sentences: a word's example opening that sentence's detail, the empty Missed set a
@@ -17,21 +15,30 @@ final class PracticeSentencesUITests: ZiliUITestCase {
   private static let exampledWord = "喝"
   private static let exampledWordLink = "zili://word/%E5%96%9D"
 
-  func testWordEntryOpensAnExampleSentence() async throws {
-    launch()
+  #if os(visionOS)
+    /// VoiceOver on visionOS starts at the tab bar, ten stops before the sentence.
+    private static let walkStops = 26
+  #else
+    private static let walkStops = 16
+  #endif
+
+  @Test
+  func `Word entry opens an example sentence`() async throws {
+    try await launch()
     let entry = try await openExampledWord()
 
     // The entry lists the word's example sentences, and one opens to that sentence's detail.
-    await entry.openFirstExample()
+    try await entry.openFirstExample()
   }
 
-  func testMissedSentencesAreEmptyWithoutMisses() async throws {
-    launch()
-    let sentences = await PracticeSentencesPage.open(self)
+  @Test
+  func `Missed sentences are empty without misses`() async throws {
+    try await launch()
+    let sentences = try await PracticeSentencesPage.open(self)
 
     // With nothing missed yet, the Missed set shows its empty state.
-    await sentences.openMissed()
-    sentences.expectEmptyState()
+    try await sentences.openMissed()
+    try await sentences.expectEmptyState()
   }
 
   /// The path VoiceOver takes through a sentence, which 1.2 rebuilt and nothing has guarded since.
@@ -48,31 +55,34 @@ final class PracticeSentencesUITests: ZiliUITestCase {
   /// by hand once (⌘F5) settles the host; a CI runner would need the same, so this stays off macOS
   /// rather than turning the suite red on a fresh machine.
   #if !os(macOS)
-    func testVoiceOverMovesThroughASentenceByWord() async throws {
-      launch()
+    @Test
+    func `VoiceOver moves through a sentence by word`() async throws {
+      try await launch()
       try await openExampledWord().openFirstExample()
       let sentences = PracticeSentencesPage(test: self)
 
-      let utterances = try sentences.utterancesWalkingForward(stops: 16)
-      let firstWord = try XCTUnwrap(
+      let utterances = try sentences.utterancesWalkingForward(stops: Self.walkStops)
+      let firstWord = try #require(
         utterances.firstIndex { $0.beginsWithHanzi && !$0.isBackButton },
         "VoiceOver reaches the sentence's Hanzi."
       )
       let words = utterances[firstWord...].prefix(while: \.beginsWithHanzi)
 
-      XCTAssertGreaterThan(words.count, 1, "A sentence is more than one stop.")
-      XCTAssertTrue(
+      try #require(words.count > 1, "A sentence is more than one stop.")
+      try #require(
         words.contains { $0.leadingHanziCount > 1 },
         "A multi-character word is one stop — its trailing cells fold into the one that opens it."
       )
 
       let afterTheHanzi = utterances[(firstWord + words.count)...]
-      XCTAssertFalse(
-        afterTheHanzi.contains(where: \.beginsWithHanzi),
+      let splitAroundReading = afterTheHanzi.contains(where: \.beginsWithHanzi)
+      try #require(
+        !splitAroundReading,
         "The sentence's words are reached together, not split around its reading."
       )
-      XCTAssertTrue(
-        afterTheHanzi.contains(where: \.beginsWithLatinLetter),
+      let followedByReading = afterTheHanzi.contains(where: \.beginsWithLatinLetter)
+      #expect(
+        followedByReading,
         "The reading and the translation follow the Hanzi."
       )
     }
@@ -85,9 +95,9 @@ extension PracticeSentencesUITests {
   /// test runner can't open a link.
   fileprivate func openExampledWord() async throws -> WordEntryPage {
     #if os(macOS)
-      let dictionary = DictionaryPage.open(self)
-      dictionary.search(Self.exampledWord)
-      return await dictionary.openResult(Self.exampledWord)
+      let dictionary = await DictionaryPage.open(self)
+      try await dictionary.search(Self.exampledWord)
+      return try await dictionary.openResult(Self.exampledWord)
     #else
       try follow(link: Self.exampledWordLink)
       return WordEntryPage(test: self)
@@ -118,5 +128,3 @@ extension String {
     return first.isLetter && first.isASCII
   }
 }
-
-// swiftlint:enable prefer_nimble
