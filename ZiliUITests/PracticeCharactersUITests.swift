@@ -10,6 +10,7 @@ import XCUITestKit
 
 /// Browsing the character syllabus: drill an HSK band into its words and open a word's entry, plus
 /// the Missed set's empty state when nothing has been missed.
+@Suite(.terminatesApp)
 final class PracticeCharactersUITests: ZiliUITestCase {
   @Test
   func `Browse level to word entry`() async throws {

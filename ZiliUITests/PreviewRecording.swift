@@ -18,6 +18,7 @@
   /// The take keeps each stretch worth showing and files it under the scene `promo/storyboard.json`
   /// frames; the navigation between scenes happens off camera. Outside `promokit record`, the test
   /// skips.
+  @Suite(.terminatesApp)
   final class PreviewRecording: ZiliUITestCase {
     /// The simple character practiced slowly, and the complex one looked up and then written well.
     private static let simpleCharacter = "zili://word/%E4%B8%89"

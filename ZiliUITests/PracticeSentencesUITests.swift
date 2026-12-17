@@ -10,6 +10,7 @@ import XCUITestKit
 
 /// Reaching sentences: a word's example opening that sentence's detail, the empty Missed set a
 /// learner sees before they've missed anything, and the path VoiceOver takes through a sentence.
+@Suite(.terminatesApp)
 final class PracticeSentencesUITests: ZiliUITestCase {
   /// A word whose first example sentence holds a word of more than one character (什么).
   private static let exampledWord = "喝"

@@ -11,6 +11,7 @@ import XCUITestKit
 /// Reading sentences aloud, end to end. A test has no voice, so each launch scripts what the app
 /// hears in place of the microphone: practice hears each sentence said back right, through to the
 /// end of the deck; a quiz hears each misread, with what was heard shown, through to the results.
+@Suite(.terminatesApp)
 final class SpeakingSentencesUITests: ZiliUITestCase {
   @Test
   func `Practice says each sentence back to the end`() async throws {

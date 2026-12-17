@@ -11,6 +11,7 @@ import XCUITestKit
 /// Running a speaking quiz end to end. A test has no voice, so each launch scripts what the app
 /// hears in place of the microphone; the tests exercise the grading of what was heard, all the way
 /// to the results seal, and the screen shown when recognition can't be readied.
+@Suite(.terminatesApp)
 final class SpeakingQuizUITests: ZiliUITestCase {
   @Test
   func `Words said right are graded correct to results`() async throws {

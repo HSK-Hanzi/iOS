@@ -10,6 +10,7 @@ import XCUITestKit
 
 /// Following the links the widgets and the Start Review control open the app with, from a launch
 /// that is sitting somewhere else entirely.
+@Suite(.terminatesApp)
 final class LinkUITests: ZiliUITestCase {
   @Test
   func `Word link opens its entry`() async throws {

@@ -14,6 +14,7 @@ import XCUITestKit
 /// This flow is the proof-of-concept for the ``Page`` layer: it drives the app through
 /// ``DictionaryPage`` rather than raw accessibility identifiers. The remaining flows still call
 /// ``ZiliUITestCase``'s verbs directly and are a follow-up migration.
+@Suite(.terminatesApp)
 final class DictionarySearchUITests: ZiliUITestCase {
   @Test
   func `Search finds a word and opens its entry`() async throws {

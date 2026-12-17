@@ -9,6 +9,7 @@ import XCUIAutomation
 import XCUITestKit
 
 /// Practicing tones: choosing a tone pair from the grid lists its words, and a word opens its entry.
+@Suite(.terminatesApp)
 final class PracticeTonesUITests: ZiliUITestCase {
   @Test
   func `Choose pair to word entry`() async throws {

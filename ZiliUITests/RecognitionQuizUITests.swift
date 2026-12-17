@@ -15,6 +15,7 @@ import XCUITestKit
 /// the chosen source resolves to zero words (an unstarred Favorites or unmissed Missed deck), so
 /// `QuizEmptyDeckView` is unreachable through the recognition setup. `QuizEmptyDeckViewTests`-style
 /// coverage would need a seam the UI doesn't offer, so the empty case is left to the view's preview.
+@Suite(.terminatesApp)
 final class RecognitionQuizUITests: ZiliUITestCase {
   @Test
   func `Run quiz to results`() async throws {

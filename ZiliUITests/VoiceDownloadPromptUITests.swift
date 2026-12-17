@@ -10,6 +10,7 @@ import XCUITestKit
 
 /// The launch prompt to download a better Mandarin voice: declining keeps it away for good,
 /// postponing brings it back next launch, and accepting leads to the steps and to Settings.
+@Suite(.terminatesApp)
 final class VoiceDownloadPromptUITests: ZiliUITestCase {
   #if os(macOS)
     private static let settingsBundleID = "com.apple.systempreferences"

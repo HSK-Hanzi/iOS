@@ -12,6 +12,7 @@ import XCUITestKit
 /// voice, so each launch scripts what the app hears in place of the microphone. The tests follow a
 /// deck said right through to its end and round again, and a word said wrong through to trying it
 /// again and moving on.
+@Suite(.terminatesApp)
 final class SpeakingPracticeUITests: ZiliUITestCase {
   @Test
   func `Words said back run the deck out and round again`() async throws {

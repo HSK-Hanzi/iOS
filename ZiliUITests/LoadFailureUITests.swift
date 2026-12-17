@@ -11,6 +11,7 @@ import XCUITestKit
 /// The lexicon-load failure gate: when the language database can't be opened, the app shows a
 /// retry screen, and retrying — which fails again while the forced-failure flag persists — keeps
 /// that screen wired rather than dead-ending.
+@Suite(.terminatesApp)
 final class LoadFailureUITests: ZiliUITestCase {
   @Test
   func `Load failure shows retry`() async throws {

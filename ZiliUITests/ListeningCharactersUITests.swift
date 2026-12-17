@@ -11,6 +11,7 @@ import XCUITestKit
 /// Picking words out by ear, end to end. A test can't hear which word was said, so the quiz picks
 /// whichever choice comes first, through to the results; practice keeps picking until a wrong pick
 /// is ruled out and the word is found, through to the end of the deck and round again.
+@Suite(.terminatesApp)
 final class ListeningCharactersUITests: ZiliUITestCase {
   @Test
   func `Quiz takes one pick per word to results`() async throws {

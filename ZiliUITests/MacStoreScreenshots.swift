@@ -13,6 +13,7 @@
   /// Drives the Mac app through the Mac App Store screenshots and attaches each window capture to
   /// the result bundle. `promokit mac-stills` exports them, and `promokit render` sets them on
   /// 16:10 canvases; anywhere else, the test skips.
+  @Suite(.terminatesApp)
   final class MacStoreScreenshots: StoreScreenshotTour {
     /// The app whose windows are captured.
     private static let bundleIdentifier = "codes.tim.Zili"

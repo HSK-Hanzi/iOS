@@ -10,6 +10,7 @@ import XCUITestKit
 
 /// Driving Settings: clearing the missed tallies through the confirm-first dialog (which leaves the
 /// reset disabled once there's nothing left to clear), and confirming the display pickers are present.
+@Suite(.terminatesApp)
 final class SettingsUITests: ZiliUITestCase {
   @Test
   func `Reset all missed clears and disables`() async throws {

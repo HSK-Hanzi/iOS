@@ -13,6 +13,7 @@ import XCUITestKit
 /// configure the deck, start it, and skip past every card to the results screen. The drawing
 /// gesture and its grading are covered by unit tests (`Stroke evaluation`), because
 /// XCUITest cannot synthesize median-matching strokes for the evaluator to score.
+@Suite(.terminatesApp)
 final class DrawingQuizUITests: ZiliUITestCase {
   /// A round opens on its prompt, whose only control is "Draw it!"; the skip control appears once
   /// writing begins. Neither carries a stable deck size, so each card is advanced in two taps —

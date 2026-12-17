@@ -11,6 +11,7 @@ import XCUITestKit
 /// The favorites set in Reading Characters: seeded favorites show as word cells, a cell can be
 /// swiped away one at a time, Clear All empties the set through its confirm-first dialog, and an
 /// unseeded run lands straight on the empty state.
+@Suite(.terminatesApp)
 final class FavoritesUITests: ZiliUITestCase {
   @Test
   func `Seeded favorites appear then clear`() async throws {

@@ -11,6 +11,7 @@
 
   /// Each quiz window deals and judges its own deck. Two recognition quizzes running at once must
   /// advance independently — the whole reason a quiz is a window rather than a tab.
+  @Suite(.terminatesApp)
   final class MacQuizWindowUITests: ZiliUITestCase {
     /// The default deck size, so a fresh quiz's progress reads "1 / 20".
     private static let deckSize = 20

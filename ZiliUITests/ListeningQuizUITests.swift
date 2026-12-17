@@ -12,6 +12,7 @@ import XCUITestKit
 /// auto-graded. CJK entry is unreliable in the simulator, so every answer is a deliberately-wrong
 /// latin "x", exercising the wrong-answer grading path — in a quiz from the first prompt all the way
 /// to the results seal, and in practice back to the prompt to try again.
+@Suite(.terminatesApp)
 final class ListeningQuizUITests: ZiliUITestCase {
   @Test
   func `Wrong answers are graded to results`() async throws {

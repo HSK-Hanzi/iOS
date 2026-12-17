@@ -10,6 +10,7 @@ import XCUITestKit
 
 /// Practicing grammar: a level lists its grammar points, and a point opens to its explanation and
 /// example sentences, one of which opens to its detail.
+@Suite(.terminatesApp)
 final class PracticeGrammarUITests: ZiliUITestCase {
   @Test
   func `Choose point to example sentence`() async throws {

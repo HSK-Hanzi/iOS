@@ -31,17 +31,6 @@ class ZiliUITestCase {
 
   init() {}
 
-  /// Quits the app before the test ends, so the next test's launch has no instance to terminate.
-  ///
-  /// XCTest watches the apps a test leaves running into the next test. When the next launch
-  /// terminates one, XCTest takes that for a possible crash and waits twenty seconds for a crash
-  /// report on the main run loop, with the next test running inside the wait. When the twenty
-  /// seconds run out, the wait interrupts whatever blocking call that test is making: an element
-  /// wait returns `false`, and a VoiceOver step throws.
-  isolated deinit {
-    app?.terminate()
-  }
-
   /// The deterministic content a launch pre-populates, mirroring the app's `SEED` launch
   /// environment. `favorites` stars a few words; `misses` records a few, so the Missed set and
   /// "Reset All Missed" have something to show.
@@ -260,12 +249,21 @@ class ZiliUITestCase {
     NSPredicate(format: "state == %d", XCUIApplication.State.runningForeground.rawValue)
   }
 
-  /// Taps the round's Next button and waits for it to leave with the card it graded, so the next
-  /// look at the round finds the following card rather than the outgoing one's controls.
+  /// Taps the round's Next button and waits for the progress pill to move on from the card it
+  /// graded (or leave), so the next look at the round finds the following card rather than the
+  /// outgoing one's controls. The following card shows its own Next button at once, so the button
+  /// leaving is no sign of the move.
   func tapNext() async {
-    let next = el(AccessibilityID.quizNextButton)
-    next.forceTap()
-    await next.waitUntilGone()
+    let progress = el(AccessibilityID.quizProgress)
+    let outgoing = progress.exists ? "\(progress.label)\(progress.value ?? "")" : nil
+    el(AccessibilityID.quizNextButton).forceTap()
+    guard let outgoing else { return }
+    await progress.waitFor(
+      NSPredicate { element, _ in
+        guard let element = element as? XCUIElement, element.exists else { return true }
+        return "\(element.label)\(element.value ?? "")" != outgoing
+      }
+    )
   }
 
   /// Requires an element with `identifier` to appear within the (scaled) timeout.
