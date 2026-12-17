@@ -12,7 +12,7 @@
 
   /// Captures the stills `promo/storyboard.json` sets as App Store screenshots and cuts the
   /// creative assets from. `promokit stills` runs it; anywhere else, the test skips.
-  @Suite(.terminatesApp)
+  @Suite(.terminatesApp, .tags(.promo))
   final class StoreScreenshots: StoreScreenshotTour {
     /// The character the creative assets show written and looked up.
     private static let creativeCharacter = "zili://word/%E5%85%B6"

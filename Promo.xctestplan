@@ -18,11 +18,13 @@
   },
   "testTargets" : [
     {
-      "selectedTests" : [
-        "MacStoreScreenshots/captureStills()",
-        "PreviewRecording/recordPreview()",
-        "StoreScreenshots/captureStills()"
-      ],
+      "selectedTags" : {
+        "includeXCTests" : false,
+        "mode" : "or",
+        "tags" : [
+          ".promo"
+        ]
+      },
       "target" : {
         "containerPath" : "container:Zili.xcodeproj",
         "identifier" : "01DD75F42FFBE570000CA793",
