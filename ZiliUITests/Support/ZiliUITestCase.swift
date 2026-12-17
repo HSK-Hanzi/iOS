@@ -255,15 +255,22 @@ class ZiliUITestCase {
   /// leaving is no sign of the move.
   func tapNext() async {
     let progress = el(AccessibilityID.quizProgress)
-    let outgoing = progress.exists ? "\(progress.label)\(progress.value ?? "")" : nil
+    let outgoing = Self.progressText(progress)
     el(AccessibilityID.quizNextButton).forceTap()
     guard let outgoing else { return }
     await progress.waitFor(
       NSPredicate { element, _ in
-        guard let element = element as? XCUIElement, element.exists else { return true }
-        return "\(element.label)\(element.value ?? "")" != outgoing
+        guard let element = element as? XCUIElement else { return true }
+        return Self.progressText(element) != outgoing
       }
     )
+  }
+
+  /// The progress pill's label and value, read from one snapshot so the pill leaving mid-read
+  /// yields `nil` rather than a failed query; `nil` when it is not on screen.
+  private static func progressText(_ progress: XCUIElement) -> String? {
+    guard let snapshot = try? progress.snapshot() else { return nil }
+    return "\(snapshot.label)\(snapshot.value ?? "")"
   }
 
   /// Requires an element with `identifier` to appear within the (scaled) timeout.
