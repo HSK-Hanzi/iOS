@@ -63,6 +63,13 @@ final class WordPronouncer {
     return utterance
   }
 
+  /// How long speaking `text` at `pace` is allowed to take: generous next to a voice's natural
+  /// pace of a few characters a second, stretched as the pace slows.
+  private static func timeLimit(for text: String, pace: Pace) -> Duration {
+    let stretch = Double(AVSpeechUtteranceDefaultSpeechRate / pace.rate)
+    return .seconds(3 + Double(text.count) * 0.5 * stretch)
+  }
+
   /// Pronounces `text` in Mandarin at `pace`, interrupting any utterance still being spoken.
   func speak(_ text: String, pace: Pace = .normal) {
     activateAudioSession()
@@ -71,7 +78,9 @@ final class WordPronouncer {
   }
 
   /// Pronounces `text` in Mandarin at `pace`, interrupting any utterance still being spoken, and
-  /// returns once it has been said — or cut off, by other speech or by cancelling the task.
+  /// returns once it has been said — or cut off, by other speech or by cancelling the task — or
+  /// once a time limit scaled to the utterance has passed, for a synthesizer that never reports
+  /// finishing.
   func say(_ text: String, pace: Pace = .normal) async {
     guard !Task.isCancelled else { return }
     activateAudioSession()
@@ -79,6 +88,12 @@ final class WordPronouncer {
     let utterance = Self.utterance(of: text, pace: pace)
     let id = ObjectIdentifier(utterance)
     awaited = id
+    let limit = Self.timeLimit(for: text, pace: pace)
+    let giveUp = Task {
+      try await Task.sleep(for: limit)
+      completions.finish(utterance)
+      if awaited == id { stop() }
+    }
     await withTaskCancellationHandler {
       await withCheckedContinuation { continuation in
         completions.resume(continuation, whenDone: utterance)
@@ -87,6 +102,7 @@ final class WordPronouncer {
     } onCancel: {
       Task { @MainActor in if self.awaited == id { self.stop() } }
     }
+    giveUp.cancel()
   }
 
   /// Pronounces each of `texts` in turn with `pause` after each, interrupting any utterance still
@@ -155,14 +171,15 @@ nonisolated private final class UtteranceCompletions: NSObject, AVSpeechSynthesi
   }
 
   func speechSynthesizer(_: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-    resume(utterance)
+    finish(utterance)
   }
 
   func speechSynthesizer(_: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-    resume(utterance)
+    finish(utterance)
   }
 
-  private func resume(_ utterance: AVSpeechUtterance) {
+  /// Resumes whoever awaits `utterance`, if anyone still does.
+  func finish(_ utterance: AVSpeechUtterance) {
     waiting.withLock { $0.removeValue(forKey: ObjectIdentifier(utterance)) }?.resume()
   }
 }
