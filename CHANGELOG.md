@@ -9,6 +9,11 @@ here and as plain text on the store, where the field shows whatever it is given
 verbatim: a line that only makes sense with its formatting will read badly in
 one of the two places.
 
+## 2.1.1
+
+Zili asks once for your age range, as California law requires. It doesn’t use
+or keep your answer.
+
 ## 2.1
 
 Practice and Quiz are now organized by skill, and new ways to practice fill

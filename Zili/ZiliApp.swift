@@ -64,6 +64,7 @@ struct ZiliApp: App {
         DictionaryWindow()
           .wordPeekOverlay()
           .voiceDownloadPrompt(voiceDownloadPromptPolicy)
+          .requestsAgeRangeOnce(isEnabled: requestsAgeRange)
       }
       .keyboardShortcut("1")
       .defaultSize(width: 1000, height: 700)
@@ -217,6 +218,7 @@ struct ZiliApp: App {
         ContentView()
           .wordPeekOverlay()
           .voiceDownloadPrompt(voiceDownloadPromptPolicy)
+          .requestsAgeRangeOnce(isEnabled: requestsAgeRange)
       }
       .modelContainer(modelContainer)
       .environment(appData)
@@ -229,6 +231,11 @@ struct ZiliApp: App {
         .windowResizability(.contentMinSize)
       #endif
     #endif
+  }
+
+  /// Whether this launch asks for the user's age range: not under UI or unit tests.
+  private var requestsAgeRange: Bool {
+    !UITestConfiguration.current.isEnabled && !Self.isUnitTesting()
   }
 
   init() {

@@ -63,6 +63,8 @@ extension View {
 /// On the Mac, accepting opens System Settings at Read & Speak with the guide in a window of its
 /// own beside it. On iPhone, iPad, and Vision Pro, Settings would cover the app, so accepting shows
 /// the guide first and the guide opens Settings once the learner has seen the steps.
+///
+/// The alert waits for ``AgeRangeGate``, so it never competes with the system's age-range sheet.
 private struct VoiceDownloadPrompt: ViewModifier {
   /// Whether this launch has already prompted, so reopening the window doesn't prompt again.
   @MainActor private static var hasPrompted = false
@@ -76,6 +78,8 @@ private struct VoiceDownloadPrompt: ViewModifier {
 
   @State private var isGuidePresented = false
 
+  private let ageRangeGate = AgeRangeGate.shared
+
   @Environment(\.openURL)
   private var openURL
 
@@ -86,7 +90,7 @@ private struct VoiceDownloadPrompt: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .task { presentIfCalledFor() }
+      .task(id: ageRangeGate.isSettled) { presentIfCalledFor() }
       .alert("Download a Better Chinese Voice?", isPresented: $isAlertPresented) {
         #if os(macOS)
           Button("Open Settings", action: accept)
@@ -117,7 +121,9 @@ private struct VoiceDownloadPrompt: ViewModifier {
   }
 
   private func presentIfCalledFor() {
-    guard !Self.hasPrompted, !isDeclined, policy.callsForPrompt else { return }
+    guard ageRangeGate.isSettled, !Self.hasPrompted, !isDeclined, policy.callsForPrompt else {
+      return
+    }
     Self.hasPrompted = true
     isAlertPresented = true
   }
